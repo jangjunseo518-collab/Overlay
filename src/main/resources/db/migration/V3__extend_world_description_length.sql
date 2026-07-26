@@ -1,0 +1,2 @@
+ALTER TABLE worlds
+    ALTER COLUMN description TYPE VARCHAR(1000);

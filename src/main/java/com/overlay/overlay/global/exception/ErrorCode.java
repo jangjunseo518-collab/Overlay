@@ -1,0 +1,61 @@
+package com.overlay.overlay.global.exception;
+
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+
+@Getter
+@RequiredArgsConstructor
+public enum ErrorCode {
+
+  // User 관련
+  DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 존재하는 이메일입니다."),
+  DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "이미 존재하는 닉네임입니다."),
+  USER_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 사용자입니다."),
+  NO_ACTIVE_AVATAR(HttpStatus.NOT_FOUND, "활성화된 캐릭터가 없습니다. 캐릭터를 먼저 만들어주세요."),
+
+  //회원가입
+  EMAIL_NOT_VERIFIED(HttpStatus.FORBIDDEN, "이메일 인증이 완료되지 않았습니다. 메일함을 확인해주세요."),
+  INVALID_VERIFICATION_TOKEN(HttpStatus.BAD_REQUEST, "유효하지 않은 인증 토큰입니다."),
+
+  // 로그인 관련
+  LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 일치하지 않습니다."),
+  UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
+
+  // World 관련
+  WORLD_LIMIT_EXCEEDED(HttpStatus.FORBIDDEN, "세계관은 최대 2개까지 생성할 수 있습니다."),
+  WORLD_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 세계관입니다."),
+  WORLD_FORBIDDEN(HttpStatus.FORBIDDEN, "본인이 생성한 세계관만 수정할 수 있습니다."),
+  WORLD_HAS_AVATARS(HttpStatus.CONFLICT, "캐릭터가 존재하는 세계관은 삭제할 수 없습니다."),
+
+  // Avatar 관현
+  AVATAR_LIMIT_EXCEEDED(HttpStatus.FORBIDDEN, "케릭터는 최대 2개까지 생성할 수 있습니다."),
+  AVATAR_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 캐릭터 입니다."),
+  AVATAR_FORBIDDEN(HttpStatus.FORBIDDEN, "본인 소유 아바타만 사용할 수 있습니다."),
+
+  //팔로우
+  CANNOT_FOLLOW_SELF(HttpStatus.BAD_REQUEST, "자기 자신을 팔로우할 수 없습니다."),
+
+  // Post
+  POST_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 게시글입니다."),
+  POST_FORBIDDEN(HttpStatus.FORBIDDEN, "본인이 작성한 게시글만 수정/삭제할 수 있습니다."),
+
+  //댓글
+  COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 댓글입니다."),
+  COMMENT_FORBIDDEN(HttpStatus.FORBIDDEN, "본인이 작성한 댓글만 수정/삭제할 수 있습니다."),
+
+
+  //예상치 못한 예외
+  INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생 했습니다."),
+
+  //신고
+  INVALID_REPORT_TARGET(HttpStatus.BAD_REQUEST, "존재하지 않는 신고 대상입니다."),
+
+  //토큰
+  INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "유효하지 않거나 만료된 토큰입니다. 다시 로그인해주세요.");
+
+  private final HttpStatus status;
+  private final String message;
+
+
+}

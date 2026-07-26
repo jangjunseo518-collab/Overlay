@@ -1,0 +1,61 @@
+package com.overlay.overlay.global.ai;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.web.client.RestTemplate;
+
+@Slf4j
+@RequiredArgsConstructor
+public class GeminiTextGenerator implements AiTextGenerator {
+
+  private static final String MODEL = "gemini-3.5-flash";
+  private static final String URL_TEMPLATE =
+      "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent";
+
+  private final String apiKey;
+  private final RestTemplate restTemplate = new RestTemplate();
+  private final ObjectMapper objectMapper = new ObjectMapper();
+
+  @Override
+  public String generate(String prompt) {
+    try {
+      String url = String.format(URL_TEMPLATE, MODEL);
+
+      HttpHeaders headers = new HttpHeaders();
+      headers.setContentType(MediaType.APPLICATION_JSON);
+      headers.set("x-goog-api-key", apiKey);
+
+      String requestBody = """
+                    {
+                      "contents": [
+                        { "parts": [{ "text": %s }] }
+                      ]
+                    }
+                    """.formatted(objectMapper.writeValueAsString(prompt));
+
+      HttpEntity<String> request = new HttpEntity<>(requestBody, headers);
+
+      String response = restTemplate.postForObject(url, request, String.class);
+
+      return extractText(response);
+    } catch (Exception e) {
+      log.error("Gemini 텍스트 생성 실패", e);
+      throw new IllegalStateException("Gemini API 호출 중 오류가 발생했습니다.", e);
+    }
+  }
+
+  private String extractText(String responseJson) throws Exception {
+    JsonNode root = objectMapper.readTree(responseJson);
+    return root
+        .path("candidates").get(0)
+        .path("content")
+        .path("parts").get(0)
+        .path("text")
+        .asText();
+  }
+}
