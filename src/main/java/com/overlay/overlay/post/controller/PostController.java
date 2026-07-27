@@ -7,6 +7,7 @@ import com.overlay.overlay.post.service.PostService;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -40,8 +41,12 @@ public class PostController {
   }
 
   @GetMapping("/feed/global")
-  public ResponseEntity<List<PostResponse>> getGlobalFeed(@CurrentUserId(required = false) Long userId) {
-    List<PostResponse> responses = postService.getGlobalFeed(userId);
+  public ResponseEntity<Page<PostResponse>> getGlobalFeed(
+      @CurrentUserId(required = false) Long userId,
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "10") int size
+  ) {
+    Page<PostResponse> responses = postService.getGlobalFeed(userId, page, size);
     return ResponseEntity.ok(responses);
   }
 

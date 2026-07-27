@@ -18,6 +18,9 @@ import com.overlay.overlay.world.repository.WorldRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -64,13 +67,13 @@ public class BasicPostServiceImpl implements PostService {
   }
 
   @Override
-  public List<PostResponse> getGlobalFeed(Long userId) {
-    List<Post> posts = postRepository.findAllByOrderByCreatedAtDesc();
+  public Page<PostResponse> getGlobalFeed(Long userId, int page, int size) {
     Avatar myAvatar = resolveActiveAvatar(userId);
 
-    return posts.stream()
-        .map(post -> toResponse(post, myAvatar))
-        .toList();
+    PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+    Page<Post> postPage = postRepository.findAll(pageable);
+
+    return postPage.map(post -> toResponse(post, myAvatar));
   }
 
   @Override
