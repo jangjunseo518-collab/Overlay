@@ -2,17 +2,9 @@ spring:
   application:
     name: overlay-backend
 
-  mail:                    # ← spring: 바로 아래, application:과 같은 들여쓰기
-    host: smtp.gmail.com
-    port: 587
-    username: ${MAIL_USERNAME}
-    password: ${MAIL_PASSWORD}
-    properties:
-      mail:
-        smtp:
-          auth: true
-          starttls:
-            enable: true
+  sendgrid:
+    api-key: ${SENDGRID_API_KEY}
+    from-email: ${SENDGRID_FROM_EMAIL}
 
   datasource:
     url: ${DB_URL}
