@@ -46,6 +46,7 @@ ai:
     daon-key: ${GEMINI_KEY_DAON}
     melo-key: ${GEMINI_KEY_MELO}
     nox-key: ${GEMINI_KEY_NOX}
+    d-key: ${GEMINI_KEY_D}
 
 cloudinary:
   cloud-name: ${CLOUDINARY_CLOUD_NAME}
