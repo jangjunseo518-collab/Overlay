@@ -4,6 +4,7 @@ import com.overlay.overlay.avatar.entity.Avatar;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -41,7 +42,7 @@ public class User {
   @Column(unique = true, nullable = false)
   private String nickname;
 
-  @ManyToOne
+  @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "active_avatar_id")
   private Avatar activeAvatar;
 
