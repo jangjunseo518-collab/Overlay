@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestTemplate;
 
 @Slf4j
@@ -18,8 +19,16 @@ public class GeminiTextGenerator implements AiTextGenerator {
       "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent";
 
   private final String apiKey;
-  private final RestTemplate restTemplate = new RestTemplate();
   private final ObjectMapper objectMapper = new ObjectMapper();
+
+  private final RestTemplate restTemplate = createRestTemplate();
+
+  private static RestTemplate createRestTemplate() {
+    SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+    factory.setConnectTimeout(10_000);
+    factory.setReadTimeout(30_000);
+    return new RestTemplate(factory);
+  }
 
   @Override
   public String generate(String prompt) {
