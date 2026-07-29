@@ -51,6 +51,13 @@ public class BasicPostServiceImpl implements PostService {
       throw new CustomException(ErrorCode.NO_ACTIVE_AVATAR);
     }
 
+    if (content == null || content.isBlank()) {
+      throw new CustomException(ErrorCode.INVALID_POST_CONTENT);
+    }
+    if (content.length() > 1000) {
+      throw new CustomException(ErrorCode.POST_CONTENT_TOO_LONG);
+    }
+
     String imageUrl = fileStorageService.store(image, "posts");
 
     Post post = Post.builder()

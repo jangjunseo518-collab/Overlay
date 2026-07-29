@@ -33,13 +33,18 @@ public enum ErrorCode {
   AVATAR_LIMIT_EXCEEDED(HttpStatus.FORBIDDEN, "케릭터는 최대 2개까지 생성할 수 있습니다."),
   AVATAR_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 캐릭터 입니다."),
   AVATAR_FORBIDDEN(HttpStatus.FORBIDDEN, "본인 소유 아바타만 사용할 수 있습니다."),
+  INVALID_AVATAR_NAME(HttpStatus.BAD_REQUEST, "아바타의 이름은 1자 이상 30자 이하여야 합니다."),
+  AVATAR_NAME_TOO_LONG(HttpStatus.BAD_REQUEST, "아바타의 이름은 1자 이상 30자 이하여야 합니다."),
+  AVATAR_BIO_TOO_LONG(HttpStatus.BAD_REQUEST, "아바타 소개글은 500자 이하여야 합니다."),
 
   //팔로우
   CANNOT_FOLLOW_SELF(HttpStatus.BAD_REQUEST, "자기 자신을 팔로우할 수 없습니다."),
 
   // Post
-  POST_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 게시글입니다."),
-  POST_FORBIDDEN(HttpStatus.FORBIDDEN, "본인이 작성한 게시글만 수정/삭제할 수 있습니다."),
+  POST_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 포스트입니다."),
+  POST_FORBIDDEN(HttpStatus.FORBIDDEN, "본인이 작성한 포스트만 수정/삭제할 수 있습니다."),
+  INVALID_POST_CONTENT(HttpStatus.BAD_REQUEST, "포스트 내용을 입력해주세요."),
+  POST_CONTENT_TOO_LONG(HttpStatus.BAD_REQUEST, "포스트는 1000자 이내로 작성해주세요."),
 
   //댓글
   COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 댓글입니다."),

@@ -43,6 +43,16 @@ public class BasicAvatarServiceImpl implements AvatarService {
         () -> new CustomException(ErrorCode.USER_NOT_FOUND)
     );
 
+    if (name == null || name.isBlank()) {
+      throw new CustomException(ErrorCode.INVALID_AVATAR_NAME);
+    }
+    if (name.length() > 30) {
+      throw new CustomException(ErrorCode.AVATAR_NAME_TOO_LONG);
+    }
+    if (bio != null && bio.length() > 500) {
+      throw new CustomException(ErrorCode.AVATAR_BIO_TOO_LONG);
+    }
+
     long avatarCount = avatarRepository.countByUser(user);
     if (avatarCount >= 2) {
       throw new CustomException(ErrorCode.AVATAR_LIMIT_EXCEEDED);
