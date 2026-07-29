@@ -48,6 +48,7 @@ public class BotScheduler {
             .botAvatarId(botAvatarId)
             .scheduledDate(today)
             .scheduledTime(time)
+            .type(BotScheduleType.POST)
             .build();
         botScheduleRepository.save(schedule);
       }

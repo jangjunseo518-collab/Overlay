@@ -1,0 +1,132 @@
+package com.overlay.overlay.global.ai;
+
+import com.overlay.overlay.avatar.entity.Avatar;
+import com.overlay.overlay.avatar.repository.AvatarRepository;
+import com.overlay.overlay.global.exception.CustomException;
+import com.overlay.overlay.global.exception.ErrorCode;
+import com.overlay.overlay.post.entity.Comment;
+import com.overlay.overlay.post.entity.Post;
+import com.overlay.overlay.post.repository.CommentRepository;
+import com.overlay.overlay.post.repository.PostRepository;
+import java.util.List;
+import java.util.Random;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class BotCommentService {
+
+  private static final Long ADMIN_USER_ID = 1000L;
+
+  private final AvatarRepository avatarRepository;
+  private final PostRepository postRepository;
+  private final CommentRepository commentRepository;
+  private final BotPersonaProvider botPersonaProvider; // 캐릭터별 프롬프트/생성기 제공자 (다음 단계에서 정리)
+  private final Random random = new Random();
+
+  @Transactional
+  public void createUserPostComment(Long botAvatarId) {
+    List<Post> candidates = postRepository.findCandidatePostsForBotComment(ADMIN_USER_ID, botAvatarId);
+
+    if (candidates.isEmpty()) {
+      log.info("[BotComment] 댓글 달 유저 포스트 후보 없음: botAvatarId={}", botAvatarId);
+      return;
+    }
+
+    Post target = candidates.get(random.nextInt(Math.min(candidates.size(), 20)));
+
+    String prompt = botPersonaProvider.buildUserCommentPrompt(botAvatarId, target);
+    String content = botPersonaProvider.generate(botAvatarId, prompt);
+
+    saveComment(botAvatarId, target, null, content);
+
+    log.info("[BotComment] 유저 포스트 댓글 생성 완료: botAvatarId={}, postId={}", botAvatarId, target.getId());
+  }
+
+  @Transactional
+  public void createBotComment(Long botAvatarId, Long worldId) {
+    boolean sameWorld = decideSameWorld(botAvatarId);
+
+    List<Post> candidates = sameWorld
+        ? postRepository.findSameWorldBotPosts(ADMIN_USER_ID, worldId, botAvatarId)
+        : postRepository.findOtherWorldBotPosts(ADMIN_USER_ID, worldId, botAvatarId);
+
+    if (candidates.isEmpty()) {
+      log.info("[BotComment] 댓글 달 봇 포스트 후보 없음: botAvatarId={}", botAvatarId);
+      return;
+    }
+
+    Post target = candidates.get(random.nextInt(Math.min(candidates.size(), 20)));
+
+    String prompt = botPersonaProvider.buildBotCommentPrompt(botAvatarId, target);
+    String content = botPersonaProvider.generate(botAvatarId, prompt);
+
+    saveComment(botAvatarId, target, null, content);
+
+    log.info("[BotComment] 봇 간 댓글 생성 완료: botAvatarId={}, postId={}", botAvatarId, target.getId());
+  }
+
+  @Transactional
+  public void createReplyToUser(Long botAvatarId) {
+    List<Comment> candidates = commentRepository.findLatestUnansweredUserComments(botAvatarId, ADMIN_USER_ID);
+
+    if (candidates.isEmpty()) {
+      log.info("[BotComment] 유저 댓글에 대한 답글 대상 없음: botAvatarId={}", botAvatarId);
+      return;
+    }
+
+    Comment targetComment = candidates.get(0);
+    Post targetPost = targetComment.getPost();
+
+    String prompt = botPersonaProvider.buildReplyPrompt(botAvatarId, targetPost, targetComment);
+    String content = botPersonaProvider.generate(botAvatarId, prompt);
+
+    saveComment(botAvatarId, targetPost, targetComment, content);
+
+    log.info("[BotComment] 유저 댓글 답글 생성 완료: botAvatarId={}, commentId={}", botAvatarId, targetComment.getId());
+  }
+
+  @Transactional
+  public void createReplyToBot(Long botAvatarId) {
+    List<Comment> candidates = commentRepository.findLatestUnansweredBotComments(botAvatarId, ADMIN_USER_ID);
+
+    if (candidates.isEmpty()) {
+      log.info("[BotComment] 봇 댓글에 대한 답글 대상 없음: botAvatarId={}", botAvatarId);
+      return;
+    }
+
+    Comment targetComment = candidates.get(0);
+    Post targetPost = targetComment.getPost();
+
+    String prompt = botPersonaProvider.buildReplyPrompt(botAvatarId, targetPost, targetComment);
+    String content = botPersonaProvider.generate(botAvatarId, prompt);
+
+    saveComment(botAvatarId, targetPost, targetComment, content);
+
+    log.info("[BotComment] 봇 댓글 답글 생성 완료: botAvatarId={}, commentId={}", botAvatarId, targetComment.getId());
+  }
+
+  private boolean decideSameWorld(Long botAvatarId) {
+    boolean isTraveler = botAvatarId.equals(1001L) || botAvatarId.equals(1002L); // 녹스, 멜로
+    double threshold = isTraveler ? 0.5 : 0.6;
+    return random.nextDouble() < threshold;
+  }
+
+  private void saveComment(Long botAvatarId, Post post, Comment parentComment, String content) {
+    Avatar avatar = avatarRepository.findById(botAvatarId)
+        .orElseThrow(() -> new CustomException(ErrorCode.AVATAR_NOT_FOUND));
+
+    Comment comment = Comment.builder()
+        .post(post)
+        .avatar(avatar)
+        .parentComment(parentComment)
+        .content(content)
+        .build();
+
+    commentRepository.save(comment);
+  }
+}

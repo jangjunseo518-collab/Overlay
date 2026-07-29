@@ -9,4 +9,11 @@ public interface BotScheduleRepository extends JpaRepository<BotSchedule, Long> 
   boolean existsByScheduledDate(LocalDate date);
 
   List<BotSchedule> findByScheduledDateAndExecutedFalse(LocalDate date);
+
+  // 특정 종류(type)의 스케줄만 조회
+  List<BotSchedule> findByScheduledDateAndExecutedFalseAndTypeIn(
+      LocalDate date, List<BotScheduleType> types
+  );
+
+  boolean existsByScheduledDateAndType(LocalDate date, BotScheduleType type);
 }

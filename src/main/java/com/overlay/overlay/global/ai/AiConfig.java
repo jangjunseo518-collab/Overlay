@@ -1,5 +1,7 @@
 package com.overlay.overlay.global.ai;
 
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -62,5 +64,28 @@ public class AiConfig {
   @Bean(name = "noelTextGenerator")
   public AiTextGenerator noelTextGenerator() {
     return new GeminiTextGenerator(geminiDKey);
+  }
+
+  @Bean
+  public Map<Long, AiTextGenerator> botGeneratorMap(
+      @Qualifier("daonTextGenerator") AiTextGenerator daonTextGenerator,
+      @Qualifier("noxTextGenerator") AiTextGenerator noxTextGenerator,
+      @Qualifier("meloTextGenerator") AiTextGenerator meloTextGenerator,
+      @Qualifier("gronTextGenerator") AiTextGenerator gronTextGenerator,
+      @Qualifier("rianTextGenerator") AiTextGenerator rianTextGenerator,
+      @Qualifier("fioTextGenerator") AiTextGenerator fioTextGenerator,
+      @Qualifier("belugarTextGenerator") AiTextGenerator belugarTextGenerator,
+      @Qualifier("noelTextGenerator") AiTextGenerator noelTextGenerator
+  ) {
+    return Map.ofEntries(
+        Map.entry(1000L, daonTextGenerator),
+        Map.entry(1001L, noxTextGenerator),
+        Map.entry(1002L, meloTextGenerator),
+        Map.entry(1003L, gronTextGenerator),
+        Map.entry(1004L, rianTextGenerator),
+        Map.entry(1005L, fioTextGenerator),
+        Map.entry(1006L, belugarTextGenerator),
+        Map.entry(1007L, noelTextGenerator)
+    );
   }
 }

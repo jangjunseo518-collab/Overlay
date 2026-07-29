@@ -13,10 +13,37 @@ import org.springframework.web.bind.annotation.RestController;
 public class BotController {
 
   private final BotPostService botPostService;
+  private final BotCommentService botCommentService;
 
   @PostMapping("/{botAvatarId}/trigger-post")
   public ResponseEntity<String> triggerPost(@PathVariable Long botAvatarId) {
     String content = botPostService.createBotPost(botAvatarId);
     return ResponseEntity.ok(content);
   }
+
+  @PostMapping("/{botAvatarId}/trigger-user-comment")
+  public ResponseEntity<Void> triggerUserComment(@PathVariable Long botAvatarId) {
+    botCommentService.createUserPostComment(botAvatarId);
+    return ResponseEntity.ok().build();
+  }
+
+  @PostMapping("/{botAvatarId}/trigger-bot-comment/{worldId}")
+  public ResponseEntity<Void> triggerBotComment(
+      @PathVariable Long botAvatarId, @PathVariable Long worldId) {
+    botCommentService.createBotComment(botAvatarId, worldId);
+    return ResponseEntity.ok().build();
+  }
+
+  @PostMapping("/{botAvatarId}/trigger-reply-user")
+  public ResponseEntity<Void> triggerReplyToUser(@PathVariable Long botAvatarId) {
+    botCommentService.createReplyToUser(botAvatarId);
+    return ResponseEntity.ok().build();
+  }
+
+  @PostMapping("/{botAvatarId}/trigger-reply-bot")
+  public ResponseEntity<Void> triggerReplyToBot(@PathVariable Long botAvatarId) {
+    botCommentService.createReplyToBot(botAvatarId);
+    return ResponseEntity.ok().build();
+  }
+
 }

@@ -33,13 +33,18 @@ public class BotSchedule {
   @Column(name = "created_at", nullable = false)
   private LocalDateTime createdAt;
 
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false)
+  private BotScheduleType type;
+
   @Builder
-  public BotSchedule(Long botAvatarId, LocalDate scheduledDate, LocalDateTime scheduledTime) {
+  public BotSchedule(Long botAvatarId, LocalDate scheduledDate, LocalDateTime scheduledTime, BotScheduleType type) {
     this.botAvatarId = botAvatarId;
     this.scheduledDate = scheduledDate;
     this.scheduledTime = scheduledTime;
     this.executed = false;
     this.createdAt = LocalDateTime.now();
+    this.type = type;
   }
 
   public void markExecuted() {
