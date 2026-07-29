@@ -28,13 +28,18 @@ public class BotCommentScheduler {
       1006L, 3L, 1007L, 3L                        // 마법생물 국립차원
   );
 
-  private static final int MIN_USER_COMMENT_PER_DAY = 3;
-  private static final int MAX_USER_COMMENT_PER_DAY = 5;
-  private static final int MIN_BOT_COMMENT_PER_DAY = 0;
-  private static final int MAX_BOT_COMMENT_PER_DAY = 2;
-  private static final int REPLY_TO_USER_PER_DAY = 2;
-  private static final int REPLY_TO_BOT_PER_DAY = 2;
+  private static final int MIN_USER_COMMENT_PER_DAY = 4;
+  private static final int MAX_USER_COMMENT_PER_DAY = 6;
+  private static final int MIN_BOT_COMMENT_PER_DAY = 4;
+  private static final int MAX_BOT_COMMENT_PER_DAY = 6;
+  private static final int REPLY_TO_USER_PER_DAY = 5;
+  private static final int REPLY_TO_BOT_PER_DAY = 4;
   private static final int MIN_INTERVAL_MINUTES = 20;
+
+  private static final int BOT_LIKE_PER_DAY = 10;
+  private static final int USER_LIKE_PER_DAY = 20;
+
+  private final BotLikeService botLikeService;  // 생성자 주입 추가 (RequiredArgsConstructor가 자동 처리)
 
   private final BotCommentService botCommentService;
   private final BotScheduleRepository botScheduleRepository;
@@ -44,9 +49,10 @@ public class BotCommentScheduler {
       BotScheduleType.USER_COMMENT,
       BotScheduleType.BOT_COMMENT,
       BotScheduleType.REPLY_TO_USER,
-      BotScheduleType.REPLY_TO_BOT
+      BotScheduleType.REPLY_TO_BOT,
+      BotScheduleType.BOT_LIKE,
+      BotScheduleType.USER_LIKE
   );
-
 
 
   @Transactional
@@ -58,7 +64,7 @@ public class BotCommentScheduler {
       return;
     }
 
-    log.info("[BotCommentScheduler] 오늘의 댓글/답글 스케줄 생성 시작");
+    log.info("[BotCommentScheduler] 오늘의 댓글/답글/좋아요 스케줄 생성 시작");
 
     for (Long botAvatarId : BOT_AVATAR_IDS) {
       saveSchedules(botAvatarId, today, BotScheduleType.USER_COMMENT,
@@ -67,6 +73,8 @@ public class BotCommentScheduler {
           randomCount(MIN_BOT_COMMENT_PER_DAY, MAX_BOT_COMMENT_PER_DAY));
       saveSchedules(botAvatarId, today, BotScheduleType.REPLY_TO_USER, REPLY_TO_USER_PER_DAY);
       saveSchedules(botAvatarId, today, BotScheduleType.REPLY_TO_BOT, REPLY_TO_BOT_PER_DAY);
+      saveSchedules(botAvatarId, today, BotScheduleType.BOT_LIKE, BOT_LIKE_PER_DAY);
+      saveSchedules(botAvatarId, today, BotScheduleType.USER_LIKE, USER_LIKE_PER_DAY);
     }
   }
 
@@ -117,6 +125,8 @@ public class BotCommentScheduler {
         }
         case REPLY_TO_USER -> botCommentService.createReplyToUser(botAvatarId);
         case REPLY_TO_BOT -> botCommentService.createReplyToBot(botAvatarId);
+        case BOT_LIKE -> botLikeService.tryLikeBotPost(botAvatarId);
+        case USER_LIKE -> botLikeService.likeUserPost(botAvatarId);
         default -> log.warn("[BotCommentScheduler] 알 수 없는 타입: {}", schedule.getType());
       }
     } catch (Exception e) {

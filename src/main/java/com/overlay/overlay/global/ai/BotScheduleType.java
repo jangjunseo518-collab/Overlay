@@ -5,5 +5,7 @@ public enum BotScheduleType {
   USER_COMMENT,
   BOT_COMMENT,
   REPLY_TO_USER,
-  REPLY_TO_BOT
+  REPLY_TO_BOT,
+  BOT_LIKE,
+  USER_LIKE
 }

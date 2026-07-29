@@ -4,6 +4,7 @@ import com.overlay.overlay.avatar.entity.Avatar;
 import com.overlay.overlay.global.exception.CustomException;
 import com.overlay.overlay.global.exception.ErrorCode;
 import com.overlay.overlay.post.dto.response.LikeResponse;
+import com.overlay.overlay.post.dto.response.LikedAvatarResponse;
 import com.overlay.overlay.post.entity.Like;
 import com.overlay.overlay.post.entity.Post;
 import com.overlay.overlay.post.repository.LikeRepository;
@@ -11,6 +12,7 @@ import com.overlay.overlay.post.repository.PostRepository;
 import com.overlay.overlay.post.service.LikeService;
 import com.overlay.overlay.user.entity.User;
 import com.overlay.overlay.user.repository.UserRepository;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -63,5 +65,15 @@ public class BasicLikeServiceImpl implements LikeService {
     log.info("[Like] 토글 완료: postId={}, liked={}, likeCount={}", postId, liked, likeCount);
 
     return LikeResponse.of(liked, likeCount);
+  }
+
+  @Override
+  public List<LikedAvatarResponse> getLikedAvatars(Long postId) {
+    Post post = postRepository.findById(postId)
+        .orElseThrow(() -> new CustomException(ErrorCode.POST_NOT_FOUND));
+
+    return likeRepository.findByPostWithAvatarAndWorld(post).stream()
+        .map(like -> LikedAvatarResponse.from(like.getAvatar()))
+        .toList();
   }
 }

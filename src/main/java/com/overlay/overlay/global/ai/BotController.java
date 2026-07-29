@@ -14,6 +14,7 @@ public class BotController {
 
   private final BotPostService botPostService;
   private final BotCommentService botCommentService;
+  private final BotLikeService botLikeService;
 
   @PostMapping("/{botAvatarId}/trigger-post")
   public ResponseEntity<String> triggerPost(@PathVariable Long botAvatarId) {
@@ -43,6 +44,18 @@ public class BotController {
   @PostMapping("/{botAvatarId}/trigger-reply-bot")
   public ResponseEntity<Void> triggerReplyToBot(@PathVariable Long botAvatarId) {
     botCommentService.createReplyToBot(botAvatarId);
+    return ResponseEntity.ok().build();
+  }
+
+  @PostMapping("/{botAvatarId}/trigger-bot-like")
+  public ResponseEntity<Void> triggerBotLike(@PathVariable Long botAvatarId) {
+    botLikeService.tryLikeBotPost(botAvatarId);
+    return ResponseEntity.ok().build();
+  }
+
+  @PostMapping("/{botAvatarId}/trigger-user-like")
+  public ResponseEntity<Void> triggerUserLike(@PathVariable Long botAvatarId) {
+    botLikeService.likeUserPost(botAvatarId);
     return ResponseEntity.ok().build();
   }
 
