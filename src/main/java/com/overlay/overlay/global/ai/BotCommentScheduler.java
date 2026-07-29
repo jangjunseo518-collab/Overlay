@@ -47,6 +47,8 @@ public class BotCommentScheduler {
       BotScheduleType.REPLY_TO_BOT
   );
 
+
+
   @Transactional
   public void generateDailySchedule() {
     LocalDate today = LocalDate.now();
@@ -89,15 +91,18 @@ public class BotCommentScheduler {
 
       long minutesLate = java.time.Duration.between(schedule.getScheduledTime(), now).toMinutes();
 
+      int claimed = botScheduleRepository.claimSchedule(schedule.getId());
+      if (claimed == 0) {
+        continue;
+      }
+
       if (minutesLate > 5) {
-        schedule.markExecuted();
         log.info("[BotCommentScheduler] 지연된 예약 스킵: botAvatarId={}, type={}",
             schedule.getBotAvatarId(), schedule.getType());
         continue;
       }
 
       executeSchedule(schedule);
-      schedule.markExecuted();
     }
   }
 

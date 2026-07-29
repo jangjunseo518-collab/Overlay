@@ -47,7 +47,7 @@ public class BotSchedule {
     this.type = type;
   }
 
-  public void markExecuted() {
-    this.executed = true;
-  }
+//  public void markExecuted() {
+//    this.executed = true;
+//  }
 }

@@ -28,6 +28,8 @@ public class BotScheduler {
   private final BotScheduleRepository botScheduleRepository;
   private final Random random = new Random();
 
+
+
   @Scheduled(cron = "0 0 0 * * *")
   @Transactional
   public void generateDailySchedule() {
@@ -78,13 +80,17 @@ public class BotScheduler {
 
       long minutesLate = java.time.Duration.between(schedule.getScheduledTime(), now).toMinutes();
 
+      // 먼저 "선점"을 시도 — 이미 다른 인스턴스가 처리했다면 0을 반환하고 건너뜀
+      int claimed = botScheduleRepository.claimSchedule(schedule.getId());
+      if (claimed == 0) {
+        continue; // 이미 다른 트랜잭션이 먼저 처리함
+      }
+
       if (minutesLate > 5) {
-        schedule.markExecuted();
         log.info("[BotScheduler] 지연된 예약 스킵: botAvatarId={}, 예정={}, 현재={}",
             schedule.getBotAvatarId(), schedule.getScheduledTime(), now);
       } else {
         executeBotPost(schedule.getBotAvatarId());
-        schedule.markExecuted();
       }
     }
   }
