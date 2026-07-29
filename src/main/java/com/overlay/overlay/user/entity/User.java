@@ -68,6 +68,10 @@ public class User {
   public void changeActiveAvatar(Avatar avatar) {
     this.activeAvatar = avatar;
   }
+
+  public void updateVerificationToken(String newToken) {
+    this.verificationToken = newToken;
+  }
 }
 
 

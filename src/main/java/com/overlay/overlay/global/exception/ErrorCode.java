@@ -17,6 +17,7 @@ public enum ErrorCode {
   //회원가입
   EMAIL_NOT_VERIFIED(HttpStatus.FORBIDDEN, "이메일 인증이 완료되지 않았습니다. 메일함을 확인해주세요."),
   INVALID_VERIFICATION_TOKEN(HttpStatus.BAD_REQUEST, "유효하지 않은 인증 토큰입니다."),
+  ALREADY_VERIFIED(HttpStatus.BAD_REQUEST, "이미 인증된 계정입니다."),
 
   // 로그인 관련
   LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 일치하지 않습니다."),

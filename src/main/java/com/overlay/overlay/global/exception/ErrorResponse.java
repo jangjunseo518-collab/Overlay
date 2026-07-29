@@ -6,6 +6,7 @@ public record ErrorResponse(
     LocalDateTime timestamp,
     int status,
     String error,
+    String code,
     String message
 ) {
   public static ErrorResponse from(ErrorCode errorCode) {
@@ -13,6 +14,7 @@ public record ErrorResponse(
         LocalDateTime.now(),
         errorCode.getStatus().value(),
         errorCode.getStatus().name(),
+        errorCode.name(),
         errorCode.getMessage()
     );
   }

@@ -3,6 +3,7 @@ package com.overlay.overlay.user.service.impl;
 import com.overlay.overlay.global.exception.CustomException;
 import com.overlay.overlay.global.exception.ErrorCode;
 import com.overlay.overlay.global.jwt.JwtUtil;
+import com.overlay.overlay.global.mail.MailService;
 import com.overlay.overlay.user.dto.response.LoginResponse;
 import com.overlay.overlay.user.entity.RefreshToken;
 import com.overlay.overlay.user.entity.User;
@@ -10,6 +11,7 @@ import com.overlay.overlay.user.repository.RefreshTokenRepository;
 import com.overlay.overlay.user.repository.UserRepository;
 import com.overlay.overlay.user.service.AuthService;
 import java.time.LocalDateTime;
+import java.util.Random;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +28,7 @@ public class BasicAuthServiceImpl implements AuthService {
   private final PasswordEncoder passwordEncoder;
   private final JwtUtil jwtUtil;
   private final RefreshTokenRepository refreshTokenRepository;
+  private final MailService mailService;
 
   private static final long REFRESH_TOKEN_VALID_DAYS = 14;
 
@@ -80,10 +83,12 @@ public class BasicAuthServiceImpl implements AuthService {
   public LoginResponse verifyEmail(String email, String code) {
     log.info("[Auth] 이메일 인증 요청: email={}", email);
 
+    String trimmedCode = code == null ? "" : code.trim();
+
     User user = userRepository.findByEmail(email)
         .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
 
-    if (user.getVerificationToken() == null || !user.getVerificationToken().equals(code)) {
+    if (user.getVerificationToken() == null || !user.getVerificationToken().equals(trimmedCode)) {
       throw new CustomException(ErrorCode.INVALID_VERIFICATION_TOKEN);
     }
 
@@ -95,6 +100,32 @@ public class BasicAuthServiceImpl implements AuthService {
     log.info("[Auth] 이메일 인증 및 자동 로그인 완료: userId={}", user.getId());
 
     return LoginResponse.from(accessToken, refreshToken, user.getId());
+  }
+
+  @Override
+  @Transactional
+  public void resendVerificationCode(String email) {
+    log.info("[Auth] 인증코드 재발송 요청: email={}", email);
+
+    User user = userRepository.findByEmail(email)
+        .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+
+    if (user.isVerified()) {
+      throw new CustomException(ErrorCode.ALREADY_VERIFIED);
+    }
+
+    String newCode = generateVerificationCode();
+    user.updateVerificationToken(newCode);
+
+    mailService.sendVerificationEmail(email, newCode);
+
+    log.info("[Auth] 인증코드 재발송 완료: email={}", email);
+  }
+
+  private String generateVerificationCode() {
+    Random random = new Random();
+    int code = 100000 + random.nextInt(900000);
+    return String.valueOf(code);
   }
 
   private String issueRefreshToken(User user) {

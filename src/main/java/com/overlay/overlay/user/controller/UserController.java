@@ -54,6 +54,12 @@ public class UserController {
     return ResponseEntity.status(HttpStatus.OK).body(response);
   }
 
+  @PostMapping("/resend-code")
+  public ResponseEntity<Void> resendVerificationCode(@RequestParam String email) {
+    authService.resendVerificationCode(email);
+    return ResponseEntity.ok().build();
+  }
+
   @PostMapping("/refresh")
   public ResponseEntity<LoginResponse> refresh(@Valid @RequestBody RefreshTokenRequest request) {
     LoginResponse response = authService.refreshAccessToken(request.refreshToken());
