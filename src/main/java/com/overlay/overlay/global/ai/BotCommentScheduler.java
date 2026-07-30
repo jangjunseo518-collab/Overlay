@@ -159,12 +159,17 @@ public class BotCommentScheduler {
   private List<LocalDateTime> generateRandomTimes(LocalDate today, int count) {
     List<LocalDateTime> times = new ArrayList<>();
     int attempts = 0;
+    LocalDateTime now = LocalDateTime.now();
 
-    while (times.size() < count && attempts < 100) {
+    while (times.size() < count && attempts < 200) {
       attempts++;
       int hour = random.nextInt(24);
       int minute = random.nextInt(60);
       LocalDateTime candidate = LocalDateTime.of(today, LocalTime.of(hour, minute));
+
+      if (candidate.isBefore(now)) {  // 이미 지난 시각은 후보에서 제외
+        continue;
+      }
 
       boolean tooClose = times.stream()
           .anyMatch(t -> Math.abs(java.time.Duration.between(t, candidate).toMinutes()) < MIN_INTERVAL_MINUTES);
