@@ -69,9 +69,9 @@ public class BotPostService {
       "선생님 핀(작은 학당 운영, 수업 준비를 돕거나 아이들과 놀아줌)"
   );
 
-  private static final double DAON_INTERACTION_PROBABILITY = 0.3;
-  private static final double DAON_HELP_VILLAGER_PROBABILITY = 0.2;
-  private static final double DAON_SCENERY_PROBABILITY = 0.2;
+  private static final double DAON_INTERACTION_PROBABILITY = 0.15;
+  private static final double DAON_HELP_VILLAGER_PROBABILITY = 0.35;
+  private static final double DAON_SCENERY_PROBABILITY = 0.3;
 
   // ===================== 녹스 =====================
 
@@ -101,6 +101,56 @@ public class BotPostService {
       "신비한 마법생물 차원(매우 위험 또는 안전) — 관리국이 멸종위기 생물 보존을 위해 만든 인공 차원, 드래곤·스핑크스·마법 두더지 등이 공존, 광활한 자연 때문에 위험할 수도 있음"
   );
 
+
+  private static final String FOREST_ENV = "중앙 대삼림지 — 거대한 고목들이 하늘을 가릴 만큼 빽빽하고, 이끼와 안개가 가득한 원시림";
+  private static final List<String> FOREST_CREATURES = List.of(
+      "실루엣여우 — 그림자로만 이루어진 여우, 달빛 아래서만 실체가 보임",
+      "뿌리거인 — 몸이 거대한 나무뿌리로 이루어진 온순한 거인"
+  );
+
+  private static final String CLOUD_ENV = "서쪽 구름 정원 — 둥둥 떠다니는 구름 섬들이 정원처럼 펼쳐진, 바람이 늘 부드럽게 부는 하늘 지대";
+  private static final List<String> CLOUD_CREATURES = List.of(
+      "천둥고래 — 하늘을 헤엄치는 거대 고래, 울음소리가 천둥처럼 울림",
+      "유리나비 — 투명한 유리 날개를 가진 나비, 놀라면 쨍그랑 소리를 냄"
+  );
+
+  private static final String MOUNTAIN_ENV = "남쪽 아스트라 산맥 — 만년설로 뒤덮인 봉우리들이 구름 위로 솟아있는, 살을 에는 듯한 추위의 고산지대";
+  private static final List<String> MOUNTAIN_CREATURES = List.of(
+      "빙정수리 — 만년설 봉우리에 둥지를 트는 거대한 얼음빛 독수리",
+      "서리이끼늑대 — 온몸에 서리 이끼가 자라난 산악 늑대 무리"
+  );
+
+  private static final String PLAIN_ENV = "동쪽 세렌 평원 — 지평선 끝까지 이어지는 황금빛 초원, 계절마다 거대한 무리가 이동하는 광활한 대지";
+  private static final List<String> PLAIN_CREATURES = List.of(
+      "뇌운들소 — 무리 지어 이동하며 발굽에서 작은 번개가 튀는 들소",
+      "장초메뚜기 — 평원의 풀만큼 거대하게 자라는 초식 곤충"
+  );
+
+  private static final String DESERT_ENV = "북쪽 카심 사막 — 낮에는 타는 듯이 뜨겁고 밤에는 얼어붙는, 유리처럼 반짝이는 모래언덕이 끝없이 펼쳐진 사막";
+  private static final List<String> DESERT_CREATURES = List.of(
+      "불꽃여치 — 날개를 비비면 작은 불꽃이 튀는 곤충",
+      "모래유리뱀 — 뜨거운 모래 속을 헤엄치듯 이동하는 반투명 뱀"
+  );
+
+  private static final String ABYSS_ENV = "동북 아비스 심층구 — 빛이 전혀 닿지 않는 수만 미터 깊이의 심해, 엄청난 수압과 칠흑 같은 어둠이 지배하는 세계";
+  private static final List<String> ABYSS_CREATURES = List.of(
+      "심해등불상어 — 심해에 살며 몸에서 빛을 내는 상어",
+      "노래하는 산호 — 파도에 맞춰 화음을 내는 거대 산호 군락"
+  );
+
+  private record BeastRegion(String name, String env, List<String> creatures) {}
+
+  private static final List<BeastRegion> BEAST_REGIONS = List.of(
+      new BeastRegion("중앙 대삼림지", FOREST_ENV, FOREST_CREATURES),
+      new BeastRegion("서쪽 구름 정원", CLOUD_ENV, CLOUD_CREATURES),
+      new BeastRegion("남쪽 아스트라 산맥", MOUNTAIN_ENV, MOUNTAIN_CREATURES),
+      new BeastRegion("동쪽 세렌 평원", PLAIN_ENV, PLAIN_CREATURES),
+      new BeastRegion("북쪽 카심 사막", DESERT_ENV, DESERT_CREATURES),
+      new BeastRegion("동북 아비스 심층구", ABYSS_ENV, ABYSS_CREATURES)
+  );
+
+  private static final double REGION_CREATE_NEW_PROBABILITY = 0.7;
+
   private static final List<String> MAGICAL_CREATURES = List.of(
       "실루엣여우 — 그림자로만 이루어진 여우, 달빛 아래서만 실체가 보임",
       "천둥고래 — 하늘을 헤엄치는 거대 고래, 울음소리가 천둥처럼 울림",
@@ -128,9 +178,12 @@ public class BotPostService {
       "폭풍정령왕 — 미궁 최심부에 서식하는, 폭풍을 다루는 정령체"
   );
 
-  private static final List<String> ASTELSAGA_PLACES = List.of(
-      "길드 홀", "훈련장", "미궁 입구", "주점", "대장간", "숲 어귀"
-  );
+  private static final List<String> SOCIAL_PLACES = List.of("길드 홀", "주점");
+  private static final List<String> WORK_PLACES = List.of("길드 홀", "대장간");
+  private static final List<String> TRAINING_PLACES = List.of("훈련장", "미궁 입구");
+  private static final List<String> DUNGEON_DEEP_PLACES = List.of("미궁 심층부", "미궁 최하층");
+  private static final List<String> DUNGEON_UPPER_PLACES = List.of("미궁 상층부", "미궁 중간 계층");
+  private static final List<String> GATHERING_PLACES = List.of("숲 어귀", "미궁 입구");
 
   private static final double NOEL_KNOWN_CREATURE_PROBABILITY = 0.4;
 
@@ -300,14 +353,18 @@ public class BotPostService {
       double roll = random.nextDouble();
       if (roll < 0.3) {
         String monster = pickRandom(HIGH_TIER_MONSTERS);
-        situation = "오늘은 미궁 깊은 곳에서 상위 마물과 싸운 날입니다. 마주친 마물: " + monster
+        String place = pickRandom(DUNGEON_DEEP_PLACES);
+        situation = "오늘은 " + place + "에서 상위 마물과 싸운 날입니다. 마주친 마물: " + monster
             + ". 구체적인 전투 상황을 자유롭게 상상하세요.";
       } else if (roll < 0.45) {
-        situation = "오늘은 차원 틈에서 넘어온 상위 마족을 토벌한 날입니다. 구체적인 상황을 자유롭게 상상하세요.";
+        String place = pickRandom(DUNGEON_DEEP_PLACES);
+        situation = "오늘은 " + place + "에서 차원 틈으로 넘어온 상위 마족을 토벌한 날입니다. 구체적인 상황을 자유롭게 상상하세요.";
       } else if (roll < 0.6) {
-        situation = "오늘은 주점에서 길드원들과 어울려 논 날입니다. 어떤 이야기를 나눴는지 자유롭게 상상하세요.";
+        String place = pickRandom(SOCIAL_PLACES);
+        situation = "오늘은 " + place + "에서 길드원들과 어울려 논 날입니다. 어떤 이야기를 나눴는지 자유롭게 상상하세요.";
       } else if (roll < 0.8) {
-        situation = "오늘은 길드 운영 업무(퀘스트 정리, 신입 관리 등)를 본 날입니다. 구체적인 상황을 자유롭게 상상하세요.";
+        String place = pickRandom(WORK_PLACES);
+        situation = "오늘은 " + place + "에서 길드 운영 업무(퀘스트 정리, 신입 관리 등)를 본 날입니다. 구체적인 상황을 자유롭게 상상하세요.";
       } else {
         situation = "오늘은 옛 모험 시절을 회상한 날입니다. 어떤 기억이 떠올랐는지 자유롭게 상상하세요.";
       }
@@ -331,18 +388,25 @@ public class BotPostService {
       }
     } else {
       double roll = random.nextDouble();
-      if (roll < 0.4) {
+      if (roll < 0.35) {
         String monster = pickRandom(LOW_TIER_MONSTERS);
-        situation = "오늘은 미궁을 돌다가 마물을 사냥한 날입니다. 마주친 마물: " + monster
+        String place = pickRandom(DUNGEON_UPPER_PLACES);
+        situation = "오늘은 " + place + "에서 마물을 사냥한 날입니다. 마주친 마물: " + monster
             + ". 구체적인 상황을 자유롭게 상상하세요.";
-      } else if (roll < 0.55) {
-        situation = "오늘은 차원 틈에서 넘어온 하급 마인을 처치한 날입니다. 구체적인 상황을 자유롭게 상상하세요.";
+      } else if (roll < 0.5) {
+        String place = pickRandom(DUNGEON_UPPER_PLACES);
+        situation = "오늘은 " + place + "를 탐사한 날입니다. 특별한 전투 없이, 발견한 것이나 느낀 점을 자유롭게 상상하세요.";
+      } else if (roll < 0.6) {
+        String place = pickRandom(DUNGEON_UPPER_PLACES);
+        situation = "오늘은 " + place + "에서 차원 틈으로 넘어온 하급 마인을 처치한 날입니다. 구체적인 상황을 자유롭게 상상하세요.";
       } else if (roll < 0.7) {
         situation = "오늘은 퀘스트에서 실수하거나 좌절한 날입니다. 어떤 일이 있었는지, 그래도 다시 힘내는 모습을 자유롭게 상상하세요.";
       } else if (roll < 0.85) {
-        situation = "오늘은 함께할 파티원을 모집하는 공고를 올리는 날입니다. 어떤 퀘스트를 위한 모집인지 자유롭게 상상하세요.";
+        String place = pickRandom(SOCIAL_PLACES);
+        situation = "오늘은 " + place + "에서 함께할 파티원을 모집하는 공고를 올리는 날입니다. 어떤 퀘스트를 위한 모집인지 자유롭게 상상하세요.";
       } else {
-        situation = "오늘은 전설 속 용사가 되겠다는 다짐이나 포부를 밝히는 날입니다. 구체적인 계기나 생각을 자유롭게 상상하세요.";
+        String place = pickRandom(TRAINING_PLACES);
+        situation = "오늘은 " + place + "에서 전설 속 용사가 되겠다는 다짐이나 포부를 밝히는 날입니다. 구체적인 계기나 생각을 자유롭게 상상하세요.";
       }
     }
 
@@ -365,11 +429,13 @@ public class BotPostService {
     } else {
       double roll = random.nextDouble();
       if (roll < 0.4) {
-        situation = "오늘은 미궁 근처에서 포션 재료를 채집하고 온 날입니다. 어떤 재료를 발견했는지 자유롭게 상상하세요.";
+        String place = pickRandom(GATHERING_PLACES);
+        situation = "오늘은 " + place + "에서 포션 재료를 채집하고 온 날입니다. 어떤 재료를 발견했는지 자유롭게 상상하세요.";
       } else if (roll < 0.8) {
         situation = "오늘은 새로운 포션을 연구하거나 실험한 날입니다. 성공했든 실패했든 자유롭게 상상하세요.";
       } else {
-        situation = "오늘은 신입 모험가에게 위험지역이나 미궁에서 조심해야 할 것들을 안내해준 날입니다. 어떤 조언을 해줬는지 자유롭게 상상하세요.";
+        String place = pickRandom(TRAINING_PLACES);
+        situation = "오늘은 " + place + "에서 신입 모험가에게 위험지역이나 미궁에서 조심해야 할 것들을 안내해준 날입니다. 어떤 조언을 해줬는지 자유롭게 상상하세요.";
       }
     }
 
@@ -391,11 +457,12 @@ public class BotPostService {
       if (roll < 0.5) {
         situation = "오늘은 느긋하게 낮잠을 자거나 휴식을 취한 날입니다. 구체적인 상황을 자유롭게 상상하세요.";
       } else if (roll < 0.8) {
-        situation = "오늘은 거대한 마법생물 종족 사이의 분쟁을 중재한 날입니다. 어떤 종족들 사이의 "
-            + "어떤 다툼이었는지 자유롭게 상상하세요.";
+        BeastRegion region = BEAST_REGIONS.get(random.nextInt(BEAST_REGIONS.size()));
+        situation = "오늘은 " + region.name() + "에서 벌어진 거대한 마법생물 종족 사이의 분쟁을 중재한 날입니다.\n"
+            + "지역 환경: " + region.env() + "\n"
+            + "이 환경과 어울리는 종족들 사이의 어떤 다툼이었는지 자유롭게 상상하세요.";
       } else {
-        situation = "오늘은 여행자를 위협하는 위험한 생물을 타이르거나 훈계한 날입니다. 어떤 생물이었는지 "
-            + "자유롭게 상상하세요.";
+        situation = "오늘은 여행자를 위협하는 위험한 생물을 타이르거나 훈계한 날입니다. 어떤 생물이었는지 자유롭게 상상하세요.";
       }
     }
 
@@ -415,21 +482,28 @@ public class BotPostService {
     } else {
       double roll = random.nextDouble();
       if (roll < 0.5) {
-        boolean useKnown = random.nextDouble() < NOEL_KNOWN_CREATURE_PROBABILITY;
-        if (useKnown) {
-          String creature = pickRandom(MAGICAL_CREATURES);
-          situation = "오늘은 관찰일지를 쓰는 날입니다. 관찰한 생물: " + creature
-              + ". 오늘 이 생물에게서 새롭게 발견한 점이나 있었던 일을 자유롭게 상상해 "
-              + "기록하듯 쓰세요.";
+        BeastRegion region = BEAST_REGIONS.get(random.nextInt(BEAST_REGIONS.size()));
+        boolean createNew = random.nextDouble() < REGION_CREATE_NEW_PROBABILITY;
+
+        if (createNew) {
+          situation = "오늘은 " + region.name() + "에서 관찰일지를 쓰는 날입니다.\n"
+              + "지역 환경: " + region.env() + "\n"
+              + "이 환경에 어울리는, 지금까지 기록된 적 없는 완전히 새로운 마법생물을 "
+              + "하나 상상해서 창작하고, 그 생물을 관찰한 내용을 기록하듯 쓰세요.";
         } else {
-          situation = "오늘은 관찰일지를 쓰는 날입니다. 지금까지 기록된 적 없는, 완전히 새로운 "
-              + "마법생물을 하나 상상해서 창작하고, 그 생물을 관찰한 내용을 기록하듯 쓰세요.";
+          String creature = pickRandom(region.creatures());
+          situation = "오늘은 " + region.name() + "에서 관찰일지를 쓰는 날입니다.\n"
+              + "지역 환경: " + region.env() + "\n"
+              + "관찰한 생물: " + creature + "\n"
+              + "이 환경과 어울리게, 오늘 이 생물에게서 새롭게 발견한 점이나 있었던 일을 "
+              + "자유롭게 상상해 기록하듯 쓰세요.";
         }
+      } else if (roll < 0.65) {
+        situation = "오늘은 개체수 조사나 건강 체크를 나간 날입니다. 어떤 지역, 어떤 생물을 확인했는지 자유롭게 상상하세요.";
       } else if (roll < 0.8) {
         situation = "오늘은 관리국에 조사 결과를 보고한 날입니다. 어떤 내용을 보고했는지 자유롭게 상상하세요.";
       } else {
-        situation = "오늘은 이 차원을 방문한 여행객을 안내한 날입니다. 어떤 여행객이었고 무엇을 "
-            + "안내해줬는지 자유롭게 상상하세요.";
+        situation = "오늘은 이 차원을 방문한 여행객을 안내한 날입니다. 어떤 여행객이었고 무엇을 안내해줬는지 자유롭게 상상하세요.";
       }
     }
 

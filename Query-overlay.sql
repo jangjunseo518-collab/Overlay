@@ -35,3 +35,5 @@ WHERE scheduled_date = CURRENT_DATE
 ORDER BY scheduled_time;
 
 SELECT * FROM bot_schedules WHERE id = 17;
+
+DELETE FROM posts WHERE character_id IN (1000,1001,1002,1003,1004,1005,1006,1007);

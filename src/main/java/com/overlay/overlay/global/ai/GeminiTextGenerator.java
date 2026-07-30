@@ -14,7 +14,7 @@ import org.springframework.web.client.RestTemplate;
 @RequiredArgsConstructor
 public class GeminiTextGenerator implements AiTextGenerator {
 
-  private static final String MODEL = "gemini-flash-latest";
+  private static final String MODEL = "gemini-3.5-flash-lite";
   private static final String URL_TEMPLATE =
       "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent";
 
