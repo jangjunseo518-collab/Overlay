@@ -28,16 +28,16 @@ public class BotCommentScheduler {
       1006L, 3L, 1007L, 3L                        // 마법생물 국립차원
   );
 
-  private static final int MIN_USER_COMMENT_PER_DAY = 4;
-  private static final int MAX_USER_COMMENT_PER_DAY = 6;
-  private static final int MIN_BOT_COMMENT_PER_DAY = 4;
-  private static final int MAX_BOT_COMMENT_PER_DAY = 6;
-  private static final int REPLY_TO_USER_PER_DAY = 5;
-  private static final int REPLY_TO_BOT_PER_DAY = 4;
-  private static final int MIN_INTERVAL_MINUTES = 20;
+  private static final int MIN_USER_COMMENT_PER_DAY = 8;
+  private static final int MAX_USER_COMMENT_PER_DAY = 12;
+  private static final int MIN_BOT_COMMENT_PER_DAY = 8;
+  private static final int MAX_BOT_COMMENT_PER_DAY = 12;
+  private static final int REPLY_TO_USER_PER_DAY = 10;
+  private static final int REPLY_TO_BOT_PER_DAY = 8;
+  private static final int MIN_INTERVAL_MINUTES = 15;
 
-  private static final int BOT_LIKE_PER_DAY = 10;
-  private static final int USER_LIKE_PER_DAY = 20;
+  private static final int BOT_LIKE_PER_DAY = 20;
+  private static final int USER_LIKE_PER_DAY = 40;
 
   private final BotLikeService botLikeService;  // 생성자 주입 추가 (RequiredArgsConstructor가 자동 처리)
 

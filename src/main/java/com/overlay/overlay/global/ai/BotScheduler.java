@@ -20,8 +20,8 @@ public class BotScheduler {
   private static final List<Long> BOT_AVATAR_IDS = List.of(
       1000L, 1001L, 1002L, 1003L, 1004L, 1005L, 1006L, 1007L
   );
-  private static final int MIN_POSTS_PER_DAY = 2;
-  private static final int MAX_POSTS_PER_DAY = 5;
+  private static final int MIN_POSTS_PER_DAY = 1;
+  private static final int MAX_POSTS_PER_DAY = 3;
   private static final int MIN_INTERVAL_MINUTES = 30;
 
   private final BotPostService botPostService;
