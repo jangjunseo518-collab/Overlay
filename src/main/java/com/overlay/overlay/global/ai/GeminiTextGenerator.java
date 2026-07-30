@@ -51,9 +51,11 @@ public class GeminiTextGenerator implements AiTextGenerator {
 
       String response = restTemplate.postForObject(url, request, String.class);
 
+      log.info("[Gemini] 호출 성공: model={}", MODEL);  // ← 추가
+
       return extractText(response);
     } catch (Exception e) {
-      log.error("Gemini 텍스트 생성 실패", e);
+      log.error("Gemini 텍스트 생성 실패: model={}", MODEL, e);  // ← 모델명도 추가
       throw new IllegalStateException("Gemini API 호출 중 오류가 발생했습니다.", e);
     }
   }
