@@ -37,7 +37,7 @@ public class BotCommentService {
       return;
     }
 
-    Post target = candidates.get(random.nextInt(Math.min(candidates.size(), 10)));
+    Post target = candidates.get(random.nextInt(candidates.size()));
 
     String prompt = botPersonaProvider.buildUserCommentPrompt(botAvatarId, target);
     String content = botPersonaProvider.generate(botAvatarId, prompt);
@@ -60,7 +60,7 @@ public class BotCommentService {
       return;
     }
 
-    Post target = candidates.get(random.nextInt(Math.min(candidates.size(), 10)));
+    Post target = candidates.get(random.nextInt(candidates.size()));
 
     String prompt = botPersonaProvider.buildBotCommentPrompt(botAvatarId, target);
     String content = botPersonaProvider.generate(botAvatarId, prompt);

@@ -42,7 +42,7 @@ public class BotLikeService {
       return;
     }
 
-    Post target = candidates.get(random.nextInt(Math.min(candidates.size(), 10)));
+    Post target = candidates.get(random.nextInt(candidates.size()));
     saveLike(botAvatarId, target);
 
     log.info("[BotLike] 봇 포스트 좋아요 완료: botAvatarId={}, postId={}", botAvatarId, target.getId());
@@ -57,7 +57,7 @@ public class BotLikeService {
       return;
     }
 
-    Post target = candidates.get(random.nextInt(Math.min(candidates.size(), 10)));
+    Post target = candidates.get(random.nextInt(candidates.size()));
     saveLike(botAvatarId, target);
 
     log.info("[BotLike] 유저 포스트 좋아요 완료: botAvatarId={}, postId={}", botAvatarId, target.getId());
