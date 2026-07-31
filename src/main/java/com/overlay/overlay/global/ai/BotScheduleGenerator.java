@@ -18,8 +18,8 @@ public class BotScheduleGenerator {
       1000L, 1001L, 1002L, 1003L, 1004L, 1005L, 1006L, 1007L
   );
 
-  private static final int MIN_POSTS_PER_DAY = 4;
-  private static final int MAX_POSTS_PER_DAY = 8;
+  private static final int MIN_POSTS_PER_DAY = 6;
+  private static final int MAX_POSTS_PER_DAY = 10;
   private static final int POST_MIN_INTERVAL_MINUTES = 30;
 
   private static final int MIN_USER_COMMENT_PER_DAY = 9;
