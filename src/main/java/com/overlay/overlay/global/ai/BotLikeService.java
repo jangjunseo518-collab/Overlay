@@ -20,7 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class BotLikeService {
 
   private static final Long ADMIN_USER_ID = 1000L;
-  private static final double BOT_LIKE_PROBABILITY = 0.5;
 
   private final AvatarRepository avatarRepository;
   private final LikeRepository likeRepository;
@@ -28,12 +27,6 @@ public class BotLikeService {
 
   @Transactional
   public void tryLikeBotPost(Long botAvatarId) {
-    boolean willLike = random.nextDouble() < BOT_LIKE_PROBABILITY;
-
-    if (!willLike) {
-      log.info("[BotLike] 확률에 의해 봇 포스트 좋아요 스킵: botAvatarId={}", botAvatarId);
-      return;
-    }
 
     List<Post> candidates = likeRepository.findBotPostsNotLikedBy(ADMIN_USER_ID, botAvatarId);
 
