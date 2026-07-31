@@ -9,15 +9,11 @@ import org.springframework.data.repository.query.Param;
 
 public interface BotScheduleRepository extends JpaRepository<BotSchedule, Long> {
 
-  @Modifying
-  @Query("UPDATE BotSchedule b SET b.executed = true WHERE b.id = :id AND b.executed = false")
-  int claimSchedule(@Param("id") Long id);
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query("UPDATE BotSchedule b SET b.executed = true " +
+      "WHERE b.id = :id AND b.executed = false AND b.type = :type")
+  int claimSchedule(@Param("id") Long id, @Param("type") BotScheduleType type);
 
-  boolean existsByScheduledDate(LocalDate date);
-
-  List<BotSchedule> findByScheduledDateAndExecutedFalse(LocalDate date);
-
-  // 특정 종류(type)의 스케줄만 조회
   List<BotSchedule> findByScheduledDateAndExecutedFalseAndTypeIn(
       LocalDate date, List<BotScheduleType> types
   );
