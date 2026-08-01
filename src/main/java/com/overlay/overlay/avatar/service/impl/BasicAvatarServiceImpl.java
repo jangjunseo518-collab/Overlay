@@ -132,13 +132,26 @@ public class BasicAvatarServiceImpl implements AvatarService {
     }
 
     User user = avatar.getUser();
-    if (user.getActiveAvatar() != null && user.getActiveAvatar().getId().equals(avatarId)) {
+    boolean wasActive = user.getActiveAvatar() != null
+        && user.getActiveAvatar().getId().equals(avatarId);
+
+    // 삭제 전에 미리 조회: 남은 캐릭터 중 id가 가장 낮은 것 (삭제 후 자동 전환 대상)
+    Avatar nextActiveAvatar = wasActive
+        ? avatarRepository.findFirstByUserAndIdNotOrderByIdAsc(user, avatarId).orElse(null)
+        : null;
+
+    if (wasActive) {
       user.changeActiveAvatar(null);   // ← 삭제 전에 명시적으로 해제
     }
 
     avatarRepository.delete(avatar);
-  }
 
+    if (wasActive && nextActiveAvatar != null) {
+      user.changeActiveAvatar(nextActiveAvatar);
+      log.info("[Avatar] 삭제 후 활성 캐릭터 자동 전환: userId={}, newActiveAvatarId={}",
+          userId, nextActiveAvatar.getId());
+    }
+  }
   @Override
   public List<AvatarResponse> getMyAvatars(Long userId) {
     log.info("[Avatar] 내 캐릭터 목록 조회 요청: userId={}", userId);
