@@ -24,13 +24,13 @@ public class BotScheduleGenerator {
 
   private static final int MIN_USER_COMMENT_PER_DAY = 9;
   private static final int MAX_USER_COMMENT_PER_DAY = 12;
-  private static final int MIN_BOT_COMMENT_PER_DAY = 8;
-  private static final int MAX_BOT_COMMENT_PER_DAY = 12;
+  private static final int MIN_BOT_COMMENT_PER_DAY = 10;
+  private static final int MAX_BOT_COMMENT_PER_DAY = 20;
   private static final int REPLY_TO_USER_PER_DAY = 10;
-  private static final int REPLY_TO_BOT_PER_DAY = 16;
-  private static final int BOT_LIKE_PER_DAY = 25;
+  private static final int REPLY_TO_BOT_PER_DAY = 20;
+  private static final int BOT_LIKE_PER_DAY = 40;
   private static final int USER_LIKE_PER_DAY = 40;
-  private static final int COMMENT_MIN_INTERVAL_MINUTES = 15;
+  private static final int COMMENT_MIN_INTERVAL_MINUTES = 10;
 
   private final BotScheduleRepository botScheduleRepository;
   private final Random random = new Random();
