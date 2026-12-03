@@ -53,7 +53,7 @@ dependencies {
     implementation 'com.cloudinary:cloudinary-http44:1.39.0'
 
     //Email인증
-    implementation 'com.sendgrid:sendgrid-java:4.10.2'
+    implementation 'org.springframework.boot:spring-boot-starter-mail'
 
     //파일 업로드
     implementation 'com.cloudinary:cloudinary-http44:1.39.0'

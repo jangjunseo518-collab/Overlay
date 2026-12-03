@@ -1,0 +1,23 @@
+# 운영 배포용 설정 (SPRING_PROFILES_ACTIVE=prod 로 실행)
+spring:
+  jpa:
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false
+
+# 운영에서는 Swagger 문서를 외부에 노출하지 않음 (필요하면 true로)
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+# 봇 스케줄러 on/off (코드에 @ConditionalOnProperty 추가 후 동작)
+bot:
+  enabled: true
+
+# CORS 허용 주소, 여러 개면 쉼표로 구분 (SecurityConfig를 이 값을 읽도록 바꾼 후 동작)
+app:
+  cors:
+    allowed-origins: https://overlay-front-nu.vercel.app

@@ -1,0 +1,20 @@
+# 로컬 개발용 설정
+spring:
+  config:
+    # Overlay 폴더의 .env 파일이 있으면 읽음 (없어도 에러 없음)
+    import: optional:file:.env[.properties]
+
+  jpa:
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+# 봇 스케줄러 on/off (코드에 @ConditionalOnProperty 추가 후 동작)
+bot:
+  enabled: false
+
+# CORS 허용 주소 (SecurityConfig를 이 값을 읽도록 바꾼 후 동작)
+app:
+  cors:
+    allowed-origins: http://localhost:5173

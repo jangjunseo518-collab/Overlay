@@ -1,10 +1,23 @@
+# 공통 설정: dev / prod 모두에 적용
 spring:
   application:
     name: overlay-backend
 
-  sendgrid:
-    api-key: ${SENDGRID_API_KEY}
-    from-email: ${SENDGRID_FROM_EMAIL}
+  # 프로필을 지정하지 않으면 dev로 실행 (운영 서버에서는 SPRING_PROFILES_ACTIVE=prod 지정)
+  profiles:
+    default: dev
+
+  mail:
+    host: smtp-relay.brevo.com
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
 
   datasource:
     url: ${DB_URL}
@@ -17,9 +30,7 @@ spring:
       ddl-auto: validate
     properties:
       hibernate:
-        format_sql: true
         dialect: org.hibernate.dialect.PostgreSQLDialect
-    show-sql: true
 
   flyway:
     enabled: true
@@ -52,3 +63,7 @@ cloudinary:
   cloud-name: ${CLOUDINARY_CLOUD_NAME}
   api-key: ${CLOUDINARY_API_KEY}
   api-secret: ${CLOUDINARY_API_SECRET}
+
+app:
+  mail:
+    from: ${MAIL_FROM}
