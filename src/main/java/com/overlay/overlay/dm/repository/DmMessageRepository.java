@@ -50,4 +50,17 @@ public interface DmMessageRepository extends JpaRepository<DmMessage, Long> {
 
   Optional<DmMessage> findTopByConversationIdOrderByIdDesc(Long conversationId);
 
+  // 내가 볼 수 있는 모든 방의 안읽음 메시지 수 (배지용)
+  @Query("""
+      SELECT COUNT(m)
+      FROM DmMessage m, DmConversation c
+      WHERE m.conversationId = c.id
+        AND (
+             (c.avatarLowId = :avatarId AND c.lowLeft = false AND m.id > c.lowLastReadId)
+          OR (c.avatarHighId = :avatarId AND c.highLeft = false AND m.id > c.highLastReadId)
+        )
+        AND (m.senderAvatarId IS NULL OR m.senderAvatarId <> :avatarId)
+      """)
+  long countUnreadTotal(@Param("avatarId") Long avatarId);
+
 }

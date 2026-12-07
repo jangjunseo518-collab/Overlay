@@ -212,6 +212,13 @@ public class BasicDmServiceImpl implements DmService {
     log.info("[DM] 방 나가기: conversationId={}, avatarId={}", conversationId, meId);
   }
 
+  @Override
+  @Transactional(readOnly = true)
+  public long getUnreadCount(Long userId) {
+    Avatar me = getActiveAvatar(userId);
+    return messageRepository.countUnreadTotal(me.getId());
+  }
+
   // 내가 참여 중이고 나가지 않은 방만 볼 수 있다
   private DmConversation getVisibleConversation(Long avatarId, Long conversationId) {
     DmConversation conversation = conversationRepository.findById(conversationId)

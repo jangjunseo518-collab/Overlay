@@ -32,4 +32,13 @@ public interface DmConversationRepository extends JpaRepository<DmConversation, 
       ORDER BY c.lastMessageAt DESC NULLS LAST
       """)
   List<DmConversation> findVisibleByAvatar(@Param("avatarId") Long avatarId);
+
+  // 양쪽 모두 없는(캐릭터 삭제 또는 나감) 방 삭제. 메시지는 DB의 CASCADE로 함께 삭제된다
+  @Modifying
+  @Query("""
+      DELETE FROM DmConversation c
+      WHERE (c.avatarLowId IS NULL OR c.lowLeft = true)
+        AND (c.avatarHighId IS NULL OR c.highLeft = true)
+      """)
+  int deleteDeadConversations();
 }

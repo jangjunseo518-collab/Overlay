@@ -17,4 +17,7 @@ public interface DmService {
       Long afterId, Long beforeId, int size);
 
   void leaveConversation(Long userId, Long conversationId);
+
+  long getUnreadCount(Long userId);
+
 }
