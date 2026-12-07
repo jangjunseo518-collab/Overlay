@@ -40,14 +40,16 @@ public class BasicDmServiceImpl implements DmService {
   private final AvatarRepository avatarRepository;
   private final DmConversationRepository conversationRepository;
   private final DmMessageRepository messageRepository;
-  private static final String UNKNOWN_PARTNER_NAME = "알 수 없음";
+
   private static final int PREVIEW_LENGTH = 100;
   private static final int MAX_PAGE_SIZE = 100;
+  private static final String UNKNOWN_PARTNER_NAME = "알 수 없음";
+
 
   // 프로필 등에서 상대 캐릭터를 지정해 보내기 (방이 없으면 이때 생성)
   @Override
   @Transactional
-  public DmMessage sendToAvatar(Long userId, Long targetAvatarId, String content) {
+  public DmMessageResponse sendToAvatar(Long userId, Long targetAvatarId, String content) {
     Avatar sender = getActiveAvatar(userId);
     String text = validateContent(content);
 
@@ -65,7 +67,7 @@ public class BasicDmServiceImpl implements DmService {
   // 대화창에서 이미 있는 방으로 보내기
   @Override
   @Transactional
-  public DmMessage sendToConversation(Long userId, Long conversationId, String content) {
+  public DmMessageResponse sendToConversation(Long userId, Long conversationId, String content) {
     Avatar sender = getActiveAvatar(userId);
     String text = validateContent(content);
 
@@ -170,12 +172,7 @@ public class BasicDmServiceImpl implements DmService {
     Avatar partner = partnerId == null ? null : avatarRepository.findById(partnerId).orElse(null);
 
     List<DmMessageResponse> items = messages.stream()
-        .map(m -> new DmMessageResponse(
-            m.getId(),
-            m.getSenderAvatarId(),
-            meId.equals(m.getSenderAvatarId()),
-            m.getContent(),
-            m.getCreatedAt()))
+        .map(m -> toMessageResponse(m, meId))
         .toList();
 
     return new DmConversationDetailResponse(
@@ -217,6 +214,24 @@ public class BasicDmServiceImpl implements DmService {
   public long getUnreadCount(Long userId) {
     Avatar me = getActiveAvatar(userId);
     return messageRepository.countUnreadTotal(me.getId());
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public Long findConversationIdWith(Long userId, Long targetAvatarId) {
+    Avatar me = getActiveAvatar(userId);
+    Long meId = me.getId();
+    if (meId.equals(targetAvatarId)) {
+      return null;
+    }
+
+    Long lowId = Math.min(meId, targetAvatarId);
+    Long highId = Math.max(meId, targetAvatarId);
+
+    return conversationRepository.findByAvatarLowIdAndAvatarHighId(lowId, highId)
+        .filter(c -> !c.hasLeft(meId))     // 내가 나간 방은 보이지 않는다
+        .map(DmConversation::getId)
+        .orElse(null);
   }
 
   // 내가 참여 중이고 나가지 않은 방만 볼 수 있다
@@ -269,12 +284,12 @@ public class BasicDmServiceImpl implements DmService {
         });
   }
 
-  private DmMessage saveMessage(Long senderId, DmConversation conversation, String text) {
+  private DmMessageResponse saveMessage(Long senderId, DmConversation conversation, String text) {
     if (conversation.isPartnerLeft(senderId)) {
       throw new CustomException(ErrorCode.DM_PARTNER_LEFT);
     }
     if (conversation.hasLeft(senderId)) {
-      conversation.reopen(senderId);   // 나갔던 쪽이 다시 보내면 방을 되살린다
+      conversation.reopen(senderId);
     }
 
     DmMessage message = messageRepository.save(
@@ -282,6 +297,16 @@ public class BasicDmServiceImpl implements DmService {
     conversation.onMessageSent(senderId, message.getId(), message.getCreatedAt());
 
     log.info("[DM] 메시지 전송: conversationId={}, senderAvatarId={}", conversation.getId(), senderId);
-    return message;
+    return toMessageResponse(message, senderId);
+  }
+
+  private DmMessageResponse toMessageResponse(DmMessage m, Long meId) {
+    return new DmMessageResponse(
+        m.getId(),
+        m.getConversationId(),
+        m.getSenderAvatarId(),
+        meId.equals(m.getSenderAvatarId()),
+        m.getContent(),
+        m.getCreatedAt());
   }
 }
