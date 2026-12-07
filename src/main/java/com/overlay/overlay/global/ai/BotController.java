@@ -23,13 +23,13 @@ public class BotController {
   }
 
   @PostMapping("/{botAvatarId}/trigger-user-comment")
-  public ResponseEntity<Void> triggerUserComment(@PathVariable Long botAvatarId) {
+  public ResponseEntity<String> triggerUserComment(@PathVariable Long botAvatarId) {
     botCommentService.createUserPostComment(botAvatarId);
     return ResponseEntity.ok().build();
   }
 
   @PostMapping("/{botAvatarId}/trigger-bot-comment/{worldId}")
-  public ResponseEntity<Void> triggerBotComment(
+  public ResponseEntity<String> triggerBotComment(
       @PathVariable Long botAvatarId, @PathVariable Long worldId) {
     botCommentService.createBotComment(botAvatarId, worldId);
     return ResponseEntity.ok().build();
