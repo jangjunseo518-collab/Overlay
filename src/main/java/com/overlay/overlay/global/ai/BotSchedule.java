@@ -30,6 +30,9 @@ public class BotSchedule {
   @Column(nullable = false)
   private boolean executed;
 
+  @Column(nullable = false)
+  private boolean waiting;
+
   @Column(name = "created_at", nullable = false)
   private LocalDateTime createdAt;
 

@@ -7,5 +7,6 @@ public enum BotScheduleType {
   REPLY_TO_USER,
   REPLY_TO_BOT,
   BOT_LIKE,
-  USER_LIKE
+  USER_LIKE,
+  FIRST_POST_GREETING
 }

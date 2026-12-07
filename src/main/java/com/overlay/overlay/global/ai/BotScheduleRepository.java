@@ -14,6 +14,11 @@ public interface BotScheduleRepository extends JpaRepository<BotSchedule, Long> 
       "WHERE b.id = :id AND b.executed = false AND b.type = :type")
   int claimSchedule(@Param("id") Long id, @Param("type") BotScheduleType type);
 
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query("UPDATE BotSchedule b SET b.executed = false, b.waiting = true " +
+      "WHERE b.id = :id AND b.executed = true")
+  int markWaiting(@Param("id") Long id);
+
   List<BotSchedule> findByScheduledDateAndExecutedFalseAndTypeIn(
       LocalDate date, List<BotScheduleType> types
   );

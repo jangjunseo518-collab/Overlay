@@ -14,4 +14,9 @@ public class BotScheduleClaimer {
   public boolean claim(Long id, BotScheduleType type) {
     return repo.claimSchedule(id, type) > 0;
   }
+
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  public boolean markWaiting(Long id) {
+    return repo.markWaiting(id) > 0;
+  }
 }
