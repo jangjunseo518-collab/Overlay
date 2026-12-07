@@ -5,8 +5,10 @@ import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Entity
+@DynamicUpdate
 @Table(name = "dm_conversations")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -54,4 +56,48 @@ public class DmConversation {
     c.createdAt = LocalDateTime.now();
     return c;
   }
+
+  public boolean isParticipant(Long avatarId) {
+    return avatarId.equals(avatarLowId) || avatarId.equals(avatarHighId);
+  }
+
+  private boolean isLowSide(Long avatarId) {
+    return avatarId.equals(avatarLowId);
+  }
+
+  public boolean hasLeft(Long avatarId) {
+    return isLowSide(avatarId) ? lowLeft : highLeft;
+  }
+
+  // 상대 캐릭터가 삭제됐거나(칸이 비어 있음) 방을 나간 경우
+  public boolean isPartnerLeft(Long avatarId) {
+    if (isLowSide(avatarId)) {
+      return avatarHighId == null || highLeft;
+    }
+    return avatarLowId == null || lowLeft;
+  }
+
+  // 나갔던 쪽이 다시 메시지를 보내면 방을 되살린다
+  public void reopen(Long avatarId) {
+    if (isLowSide(avatarId)) {
+      lowLeft = false;
+    } else {
+      highLeft = false;
+    }
+  }
+
+  public void markRead(Long avatarId, long messageId) {
+    if (isLowSide(avatarId)) {
+      lowLastReadId = Math.max(lowLastReadId, messageId);
+    } else {
+      highLastReadId = Math.max(highLastReadId, messageId);
+    }
+  }
+
+  // 메시지를 보낸 쪽은 그 시점까지의 대화를 읽은 것으로 본다
+  public void onMessageSent(Long senderAvatarId, long messageId, LocalDateTime sentAt) {
+    this.lastMessageAt = sentAt;
+    markRead(senderAvatarId, messageId);
+  }
+
 }

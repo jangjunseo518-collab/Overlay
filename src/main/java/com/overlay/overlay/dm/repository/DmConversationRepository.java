@@ -1,10 +1,25 @@
 package com.overlay.overlay.dm.repository;
 
 import com.overlay.overlay.dm.entity.DmConversation;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface DmConversationRepository extends JpaRepository<DmConversation, Long> {
 
   Optional<DmConversation> findByAvatarLowIdAndAvatarHighId(Long lowId, Long highId);
+
+  // 같은 쌍의 방이 이미 있으면 아무 것도 하지 않는다(동시 생성 안전)
+  @Modifying
+  @Query(value = """
+      INSERT INTO dm_conversations (avatar_low_id, avatar_high_id, created_at)
+      VALUES (:lowId, :highId, :now)
+      ON CONFLICT (avatar_low_id, avatar_high_id) DO NOTHING
+      """, nativeQuery = true)
+  int insertIfAbsent(@Param("lowId") Long lowId,
+      @Param("highId") Long highId,
+      @Param("now") LocalDateTime now);
 }

@@ -57,6 +57,14 @@ public enum ErrorCode {
   //신고
   INVALID_REPORT_TARGET(HttpStatus.BAD_REQUEST, "존재하지 않는 신고 대상입니다."),
 
+  //DM
+  DM_CONTENT_EMPTY(HttpStatus.BAD_REQUEST, "메시지 내용을 입력해주세요."),
+  DM_CONTENT_TOO_LONG(HttpStatus.BAD_REQUEST, "메시지는 1000자 이내로 작성해주세요."),
+  DM_CANNOT_SEND_SELF(HttpStatus.BAD_REQUEST, "자기 자신에게는 메시지를 보낼 수 없습니다."),
+  DM_PARTNER_LEFT(HttpStatus.CONFLICT, "상대방이 나간 대화방입니다."),
+  DM_CONVERSATION_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 대화방입니다."),
+  DM_FORBIDDEN(HttpStatus.FORBIDDEN, "참여 중인 대화방만 이용할 수 있습니다."),
+
   //토큰
   INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "유효하지 않거나 만료된 토큰입니다. 다시 로그인해주세요.");
 
