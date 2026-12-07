@@ -27,7 +27,8 @@ public class BotCommentScheduler {
       BotScheduleType.REPLY_TO_USER,
       BotScheduleType.REPLY_TO_BOT,
       BotScheduleType.BOT_LIKE,
-      BotScheduleType.USER_LIKE
+      BotScheduleType.USER_LIKE,
+      BotScheduleType.FIRST_POST_GREETING
   );
 
   private final BotLikeService botLikeService;
@@ -104,6 +105,8 @@ public class BotCommentScheduler {
         case REPLY_TO_BOT -> botCommentService.createReplyToBot(botAvatarId);
         case BOT_LIKE -> botLikeService.tryLikeBotPost(botAvatarId);
         case USER_LIKE -> botLikeService.likeUserPost(botAvatarId);
+        case FIRST_POST_GREETING -> botCommentService.greetFirstPost(botAvatarId);
+
         default -> log.warn("[BotCommentScheduler] 알 수 없는 타입: {}", schedule.getType());
       }
     } catch (Exception e) {
