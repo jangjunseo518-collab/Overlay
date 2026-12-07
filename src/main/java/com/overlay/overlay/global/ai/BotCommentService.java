@@ -31,16 +31,17 @@ public class BotCommentService {
   private final Random random = new Random();
 
   @Transactional
-  public void createUserPostComment(Long botAvatarId) {
+  public boolean createUserPostComment(Long botAvatarId) {
+    LocalDateTime since = LocalDateTime.now().minusHours(24);
     List<Post> candidates = postRepository.findCandidatePostsForBotComment(
-        ADMIN_USER_ID, botAvatarId, LocalDate.now().atStartOfDay().minusHours(24));
+        ADMIN_USER_ID, botAvatarId, since);
 
     if (candidates.isEmpty()) {
-      log.info("[BotComment] 댓글 달 유저 포스트 후보 없음: botAvatarId={}", botAvatarId);
-      return;
+      log.info("[BotComment] 최근 24시간 내 댓글 달 유저 포스트 없음: botAvatarId={}", botAvatarId);
+      return false;
     }
 
-    Post target = candidates.get(random.nextInt(candidates.size()));
+    Post target = pickFromLatest(candidates);
 
     String prompt = botPersonaProvider.buildUserCommentPrompt(botAvatarId, target);
     String content = botPersonaProvider.generate(botAvatarId, prompt);
@@ -48,12 +49,12 @@ public class BotCommentService {
     saveComment(botAvatarId, target, null, content);
 
     log.info("[BotComment] 유저 포스트 댓글 생성 완료: botAvatarId={}, postId={}", botAvatarId, target.getId());
+    return true;
   }
 
   @Transactional
-  public void createBotComment(Long botAvatarId, Long worldId) {
+  public boolean createBotComment(Long botAvatarId, Long worldId) {
     boolean sameWorld = decideSameWorld(botAvatarId);
-
     LocalDateTime since = LocalDateTime.now().minusHours(24);
 
     List<Post> candidates = sameWorld
@@ -61,11 +62,11 @@ public class BotCommentService {
         : postRepository.findOtherWorldBotPosts(ADMIN_USER_ID, worldId, botAvatarId, since);
 
     if (candidates.isEmpty()) {
-      log.info("[BotComment] 댓글 달 봇 포스트 후보 없음: botAvatarId={}", botAvatarId);
-      return;
+      log.info("[BotComment] 최근 24시간 내 댓글 달 봇 포스트 없음: botAvatarId={}", botAvatarId);
+      return false;
     }
 
-    Post target = candidates.get(random.nextInt(candidates.size()));
+    Post target = pickFromLatest(candidates);
 
     String prompt = botPersonaProvider.buildBotCommentPrompt(botAvatarId, target);
     String content = botPersonaProvider.generate(botAvatarId, prompt);
@@ -73,6 +74,7 @@ public class BotCommentService {
     saveComment(botAvatarId, target, null, content);
 
     log.info("[BotComment] 봇 간 댓글 생성 완료: botAvatarId={}, postId={}", botAvatarId, target.getId());
+    return true;
   }
 
   @Transactional
@@ -133,5 +135,13 @@ public class BotCommentService {
         .build();
 
     commentRepository.save(comment);
+  }
+
+  private static final int LATEST_POOL_SIZE = 3;
+
+  // 후보는 최신순 정렬이라 앞쪽 N개 중 무작위로 고른다
+  private Post pickFromLatest(List<Post> candidates) {
+    int pool = Math.min(candidates.size(), LATEST_POOL_SIZE);
+    return candidates.get(random.nextInt(pool));
   }
 }
