@@ -21,10 +21,27 @@ public class BotPersonaProvider {
     String character = BotPersonaTexts.getCharacterDescription(botAvatarId);
 
     String situation = String.format("""
-                지금 '%s'라는 세계관을 여행하다가, '%s'라는 사람이 쓴 이런 글을 우연히 발견했습니다:
+                지금 '%s'라는 세계관에서, '%s'라는 사람이 쓴 이런 글을 우연히 발견했습니다:
                 "%s"
 
                 이 세계관과는 다른 곳에서 온 여행자의 시선으로, 짧게 반응하는 댓글을 남기세요.
+                """,
+        targetPost.getAvatar().getWorld().getName(),
+        targetPost.getAvatar().getName(),
+        targetPost.getContent()
+    );
+
+    return character + "\n" + situation + "\n" + COMMENT_STYLE_GUIDE;
+  }
+
+  public String buildFirstPostGreetingPrompt(Long botAvatarId, Post targetPost) {
+    String character = BotPersonaTexts.getCharacterDescription(botAvatarId);
+
+    String situation = String.format("""
+                '%s'라는 세계관에서, '%s'라는 사람이 처음으로 남긴 글을 발견했습니다:
+                "%s"
+
+                이 사람이 이곳에 처음 글을 남긴 것을 알아보고, 당신의 성격과 말투에 맞게 환영하는 첫 인사를 건네세요.
                 """,
         targetPost.getAvatar().getWorld().getName(),
         targetPost.getAvatar().getName(),
