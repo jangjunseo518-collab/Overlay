@@ -2,6 +2,7 @@ package com.overlay.overlay.dm.repository;
 
 import com.overlay.overlay.dm.entity.DmMessage;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -46,5 +47,7 @@ public interface DmMessageRepository extends JpaRepository<DmMessage, Long> {
   // 폴링: afterId 이후 새 메시지 (오름차순)
   List<DmMessage> findByConversationIdAndIdGreaterThanOrderByIdAsc(
       Long conversationId, Long afterId, Pageable pageable);
+
+  Optional<DmMessage> findTopByConversationIdOrderByIdDesc(Long conversationId);
 
 }

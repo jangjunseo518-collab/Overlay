@@ -15,4 +15,6 @@ public interface DmService {
 
   DmConversationDetailResponse getMessages(Long userId, Long conversationId,
       Long afterId, Long beforeId, int size);
+
+  void leaveConversation(Long userId, Long conversationId);
 }

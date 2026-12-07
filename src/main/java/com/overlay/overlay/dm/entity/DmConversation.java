@@ -112,4 +112,17 @@ public class DmConversation {
     return isLowSide(avatarId) ? highLastReadId : lowLastReadId;
   }
 
+  // 방을 나간다: 이후로는 이 시점 이후의 메시지만 보인다
+  public void leave(Long avatarId, long lastMessageId) {
+    if (isLowSide(avatarId)) {
+      lowLeft = true;
+      lowVisibleFromId = lastMessageId;
+      lowLastReadId = Math.max(lowLastReadId, lastMessageId);
+    } else {
+      highLeft = true;
+      highVisibleFromId = lastMessageId;
+      highLastReadId = Math.max(highLastReadId, lastMessageId);
+    }
+  }
+
 }

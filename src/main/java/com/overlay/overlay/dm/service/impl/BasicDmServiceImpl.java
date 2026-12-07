@@ -190,6 +190,28 @@ public class BasicDmServiceImpl implements DmService {
     );
   }
 
+  @Override
+  @Transactional
+  public void leaveConversation(Long userId, Long conversationId) {
+    Avatar me = getActiveAvatar(userId);
+    Long meId = me.getId();
+    DmConversation conversation = getVisibleConversation(meId, conversationId);
+
+    // 상대가 이미 없으면 방 전체를 삭제 (메시지는 DB의 CASCADE로 함께 삭제)
+    if (conversation.isPartnerLeft(meId)) {
+      conversationRepository.delete(conversation);
+      log.info("[DM] 방 삭제: conversationId={}, avatarId={}", conversationId, meId);
+      return;
+    }
+
+    long lastMessageId = messageRepository.findTopByConversationIdOrderByIdDesc(conversationId)
+        .map(DmMessage::getId)
+        .orElse(0L);
+    conversation.leave(meId, lastMessageId);
+
+    log.info("[DM] 방 나가기: conversationId={}, avatarId={}", conversationId, meId);
+  }
+
   // 내가 참여 중이고 나가지 않은 방만 볼 수 있다
   private DmConversation getVisibleConversation(Long avatarId, Long conversationId) {
     DmConversation conversation = conversationRepository.findById(conversationId)
