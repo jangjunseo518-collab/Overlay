@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Random;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,11 +28,37 @@ public class BotCommentService {
   private final AvatarRepository avatarRepository;
   private final PostRepository postRepository;
   private final CommentRepository commentRepository;
-  private final BotPersonaProvider botPersonaProvider; // 캐릭터별 프롬프트/생성기 제공자 (다음 단계에서 정리)
+  private final BotPersonaProvider botPersonaProvider; // 캐릭터별 프롬프트/생성기 제공자
   private final Random random = new Random();
+
+  // 첫 글 인사: 봇 댓글이 하나도 없는 캐릭터의 첫 글 중 가장 오래된 글에 인사
+  // true: 인사함, false: 인사할 첫 글 없음
+  @Transactional
+  public boolean greetFirstPost(Long botAvatarId) {
+    List<Post> firstPosts = postRepository.findFirstPostsWithoutBotComment(
+        ADMIN_USER_ID, PageRequest.of(0, 1));
+
+    if (firstPosts.isEmpty()) {
+      return false;
+    }
+
+    Post target = firstPosts.get(0);
+
+    String prompt = botPersonaProvider.buildFirstPostGreetingPrompt(botAvatarId, target);
+    String content = botPersonaProvider.generate(botAvatarId, prompt);
+
+    saveComment(botAvatarId, target, null, content);
+
+    log.info("[BotComment] 첫 글 인사 완료: botAvatarId={}, postId={}", botAvatarId, target.getId());
+    return true;
+  }
 
   @Transactional
   public boolean createUserPostComment(Long botAvatarId) {
+    if (greetFirstPost(botAvatarId)) {
+      return true;
+    }
+
     LocalDateTime since = LocalDateTime.now().minusHours(24);
     List<Post> candidates = postRepository.findCandidatePostsForBotComment(
         ADMIN_USER_ID, botAvatarId, since);
