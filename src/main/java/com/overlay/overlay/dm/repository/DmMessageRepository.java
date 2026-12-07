@@ -1,7 +1,37 @@
 package com.overlay.overlay.dm.repository;
 
 import com.overlay.overlay.dm.entity.DmMessage;
+import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface DmMessageRepository extends JpaRepository<DmMessage, Long> {
+
+  // 방별 가장 최근 메시지
+  @Query("""
+      SELECT m FROM DmMessage m
+      WHERE m.id IN (
+          SELECT MAX(m2.id) FROM DmMessage m2
+          WHERE m2.conversationId IN :conversationIds
+          GROUP BY m2.conversationId
+      )
+      """)
+  List<DmMessage> findLatestByConversationIds(@Param("conversationIds") List<Long> conversationIds);
+
+  // 방별 안읽음 개수: [conversationId, count] 행들
+  @Query("""
+      SELECT m.conversationId, COUNT(m)
+      FROM DmMessage m, DmConversation c
+      WHERE m.conversationId = c.id
+        AND c.id IN :conversationIds
+        AND m.id > (CASE WHEN c.avatarLowId = :avatarId
+                         THEN c.lowLastReadId ELSE c.highLastReadId END)
+        AND (m.senderAvatarId IS NULL OR m.senderAvatarId <> :avatarId)
+      GROUP BY m.conversationId
+      """)
+  List<Object[]> countUnreadByConversation(
+      @Param("conversationIds") List<Long> conversationIds,
+      @Param("avatarId") Long avatarId);
+
 }

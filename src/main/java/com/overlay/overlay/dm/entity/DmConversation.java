@@ -100,4 +100,8 @@ public class DmConversation {
     markRead(senderAvatarId, messageId);
   }
 
+  public Long partnerOf(Long avatarId) {
+    return isLowSide(avatarId) ? avatarHighId : avatarLowId;
+  }
+
 }

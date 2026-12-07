@@ -2,6 +2,7 @@ package com.overlay.overlay.dm.repository;
 
 import com.overlay.overlay.dm.entity.DmConversation;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -22,4 +23,13 @@ public interface DmConversationRepository extends JpaRepository<DmConversation, 
   int insertIfAbsent(@Param("lowId") Long lowId,
       @Param("highId") Long highId,
       @Param("now") LocalDateTime now);
+
+  // 내가 나가지 않은 방을 최근 메시지 순으로
+  @Query("""
+      SELECT c FROM DmConversation c
+      WHERE (c.avatarLowId = :avatarId AND c.lowLeft = false)
+         OR (c.avatarHighId = :avatarId AND c.highLeft = false)
+      ORDER BY c.lastMessageAt DESC NULLS LAST
+      """)
+  List<DmConversation> findVisibleByAvatar(@Param("avatarId") Long avatarId);
 }

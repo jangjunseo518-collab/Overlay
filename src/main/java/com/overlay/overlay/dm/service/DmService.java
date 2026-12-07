@@ -1,10 +1,14 @@
 package com.overlay.overlay.dm.service;
 
+import com.overlay.overlay.dm.dto.response.DmConversationResponse;
 import com.overlay.overlay.dm.entity.DmMessage;
+import java.util.List;
 
 public interface DmService {
 
   DmMessage sendToAvatar(Long userId, Long targetAvatarId, String content);
 
   DmMessage sendToConversation(Long userId, Long conversationId, String content);
+
+  List<DmConversationResponse> getMyConversations(Long userId);
 }
