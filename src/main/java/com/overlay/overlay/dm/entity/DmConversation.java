@@ -104,4 +104,12 @@ public class DmConversation {
     return isLowSide(avatarId) ? avatarHighId : avatarLowId;
   }
 
+  public long visibleFromId(Long avatarId) {
+    return isLowSide(avatarId) ? lowVisibleFromId : highVisibleFromId;
+  }
+
+  public long partnerLastReadId(Long avatarId) {
+    return isLowSide(avatarId) ? highLastReadId : lowLastReadId;
+  }
+
 }

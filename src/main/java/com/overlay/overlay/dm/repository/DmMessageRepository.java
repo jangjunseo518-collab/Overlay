@@ -2,6 +2,7 @@ package com.overlay.overlay.dm.repository;
 
 import com.overlay.overlay.dm.entity.DmMessage;
 import java.util.List;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -33,5 +34,17 @@ public interface DmMessageRepository extends JpaRepository<DmMessage, Long> {
   List<Object[]> countUnreadByConversation(
       @Param("conversationIds") List<Long> conversationIds,
       @Param("avatarId") Long avatarId);
+
+  // 처음 열 때: 가장 최근 메시지부터 (내림차순)
+  List<DmMessage> findByConversationIdAndIdGreaterThanOrderByIdDesc(
+      Long conversationId, Long visibleFromId, Pageable pageable);
+
+  // 위로 스크롤: beforeId 이전 메시지 (내림차순)
+  List<DmMessage> findByConversationIdAndIdGreaterThanAndIdLessThanOrderByIdDesc(
+      Long conversationId, Long visibleFromId, Long beforeId, Pageable pageable);
+
+  // 폴링: afterId 이후 새 메시지 (오름차순)
+  List<DmMessage> findByConversationIdAndIdGreaterThanOrderByIdAsc(
+      Long conversationId, Long afterId, Pageable pageable);
 
 }

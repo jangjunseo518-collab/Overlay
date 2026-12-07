@@ -3,6 +3,8 @@ package com.overlay.overlay.dm.service.impl;
 import com.overlay.overlay.avatar.entity.Avatar;
 import com.overlay.overlay.avatar.repository.AvatarRepository;
 import com.overlay.overlay.dm.dto.response.DmConversationResponse;
+import com.overlay.overlay.dm.dto.response.DmMessageResponse;
+import com.overlay.overlay.dm.dto.response.DmConversationDetailResponse;
 import com.overlay.overlay.dm.entity.DmConversation;
 import com.overlay.overlay.dm.entity.DmMessage;
 import com.overlay.overlay.dm.repository.DmConversationRepository;
@@ -13,6 +15,8 @@ import com.overlay.overlay.global.exception.ErrorCode;
 import com.overlay.overlay.user.entity.User;
 import com.overlay.overlay.user.repository.UserRepository;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +25,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,6 +42,7 @@ public class BasicDmServiceImpl implements DmService {
   private final DmMessageRepository messageRepository;
   private static final String UNKNOWN_PARTNER_NAME = "알 수 없음";
   private static final int PREVIEW_LENGTH = 100;
+  private static final int MAX_PAGE_SIZE = 100;
 
   // 프로필 등에서 상대 캐릭터를 지정해 보내기 (방이 없으면 이때 생성)
   @Override
@@ -118,6 +124,83 @@ public class BasicDmServiceImpl implements DmService {
           unread.getOrDefault(c.getId(), 0L)
       );
     }).toList();
+  }
+
+  @Override
+  @Transactional   // 읽음 위치를 갱신하므로 readOnly가 아니다
+  public DmConversationDetailResponse getMessages(Long userId, Long conversationId,
+      Long afterId, Long beforeId, int size) {
+    Avatar me = getActiveAvatar(userId);
+    Long meId = me.getId();
+    DmConversation conversation = getVisibleConversation(meId, conversationId);
+
+    int limit = Math.max(1, Math.min(size, MAX_PAGE_SIZE));
+    long visibleFrom = conversation.visibleFromId(meId);
+
+    List<DmMessage> messages;
+    boolean hasMoreOlder = false;
+
+    if (afterId != null) {
+      // 폴링: 새 메시지만
+      messages = messageRepository.findByConversationIdAndIdGreaterThanOrderByIdAsc(
+          conversationId, Math.max(afterId, visibleFrom), PageRequest.of(0, limit));
+    } else {
+      // 처음 열기 또는 위로 스크롤: 하나 더 가져와서 더 있는지 판단
+      List<DmMessage> desc = beforeId != null
+          ? messageRepository.findByConversationIdAndIdGreaterThanAndIdLessThanOrderByIdDesc(
+          conversationId, visibleFrom, beforeId, PageRequest.of(0, limit + 1))
+          : messageRepository.findByConversationIdAndIdGreaterThanOrderByIdDesc(
+              conversationId, visibleFrom, PageRequest.of(0, limit + 1));
+
+      hasMoreOlder = desc.size() > limit;
+      if (hasMoreOlder) {
+        desc = desc.subList(0, limit);
+      }
+      messages = new ArrayList<>(desc);
+      Collections.reverse(messages);   // 화면에는 오래된 순으로
+    }
+
+    // 가져온 메시지까지 읽은 것으로 처리 (더 큰 값일 때만 바뀐다)
+    if (!messages.isEmpty()) {
+      long lastId = messages.stream().mapToLong(DmMessage::getId).max().getAsLong();
+      conversation.markRead(meId, lastId);
+    }
+
+    Long partnerId = conversation.partnerOf(meId);
+    Avatar partner = partnerId == null ? null : avatarRepository.findById(partnerId).orElse(null);
+
+    List<DmMessageResponse> items = messages.stream()
+        .map(m -> new DmMessageResponse(
+            m.getId(),
+            m.getSenderAvatarId(),
+            meId.equals(m.getSenderAvatarId()),
+            m.getContent(),
+            m.getCreatedAt()))
+        .toList();
+
+    return new DmConversationDetailResponse(
+        conversation.getId(),
+        partner == null ? null : partner.getId(),
+        partner == null ? UNKNOWN_PARTNER_NAME : partner.getName(),
+        partner == null ? null : partner.getProfileImageUrl(),
+        conversation.isPartnerLeft(meId),
+        conversation.partnerLastReadId(meId),
+        hasMoreOlder,
+        items
+    );
+  }
+
+  // 내가 참여 중이고 나가지 않은 방만 볼 수 있다
+  private DmConversation getVisibleConversation(Long avatarId, Long conversationId) {
+    DmConversation conversation = conversationRepository.findById(conversationId)
+        .orElseThrow(() -> new CustomException(ErrorCode.DM_CONVERSATION_NOT_FOUND));
+    if (!conversation.isParticipant(avatarId)) {
+      throw new CustomException(ErrorCode.DM_FORBIDDEN);
+    }
+    if (conversation.hasLeft(avatarId)) {
+      throw new CustomException(ErrorCode.DM_CONVERSATION_NOT_FOUND);
+    }
+    return conversation;
   }
 
   private String preview(String content) {
