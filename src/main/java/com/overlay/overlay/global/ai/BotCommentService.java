@@ -8,6 +8,8 @@ import com.overlay.overlay.post.entity.Comment;
 import com.overlay.overlay.post.entity.Post;
 import com.overlay.overlay.post.repository.CommentRepository;
 import com.overlay.overlay.post.repository.PostRepository;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Random;
 import lombok.RequiredArgsConstructor;
@@ -30,7 +32,8 @@ public class BotCommentService {
 
   @Transactional
   public void createUserPostComment(Long botAvatarId) {
-    List<Post> candidates = postRepository.findCandidatePostsForBotComment(ADMIN_USER_ID, botAvatarId);
+    List<Post> candidates = postRepository.findCandidatePostsForBotComment(
+        ADMIN_USER_ID, botAvatarId, LocalDate.now().atStartOfDay().minusHours(24));
 
     if (candidates.isEmpty()) {
       log.info("[BotComment] 댓글 달 유저 포스트 후보 없음: botAvatarId={}", botAvatarId);
@@ -51,9 +54,11 @@ public class BotCommentService {
   public void createBotComment(Long botAvatarId, Long worldId) {
     boolean sameWorld = decideSameWorld(botAvatarId);
 
+    LocalDateTime since = LocalDateTime.now().minusHours(24);
+
     List<Post> candidates = sameWorld
-        ? postRepository.findSameWorldBotPosts(ADMIN_USER_ID, worldId, botAvatarId)
-        : postRepository.findOtherWorldBotPosts(ADMIN_USER_ID, worldId, botAvatarId);
+        ? postRepository.findSameWorldBotPosts(ADMIN_USER_ID, worldId, botAvatarId, since)
+        : postRepository.findOtherWorldBotPosts(ADMIN_USER_ID, worldId, botAvatarId, since);
 
     if (candidates.isEmpty()) {
       log.info("[BotComment] 댓글 달 봇 포스트 후보 없음: botAvatarId={}", botAvatarId);
