@@ -1,0 +1,29 @@
+spring:
+  mail:
+    username: test
+    password: test
+  datasource:
+    url: jdbc:postgresql://localhost:5432/placeholder   # 실제 값은 테스트 코드가 주입
+    username: test
+    password: test
+
+jwt:
+  secret: test-secret-key-for-integration-tests-0123456789
+
+ai:
+  gemini:
+    daon-key: test
+    melo-key: test
+    nox-key: test
+    d-key: test
+
+cloudinary:
+  cloud-name: test
+  api-key: test
+  api-secret: test
+
+app:
+  scheduling:
+    enabled: false
+  mail:
+    from: test@example.com
