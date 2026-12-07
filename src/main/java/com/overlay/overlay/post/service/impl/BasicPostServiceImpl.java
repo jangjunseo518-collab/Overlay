@@ -2,6 +2,7 @@ package com.overlay.overlay.post.service.impl;
 
 import com.overlay.overlay.avatar.entity.Avatar;
 import com.overlay.overlay.avatar.repository.AvatarRepository;
+import com.overlay.overlay.global.ai.FirstPostGreetingReserver;
 import com.overlay.overlay.global.exception.CustomException;
 import com.overlay.overlay.global.exception.ErrorCode;
 import com.overlay.overlay.global.file.FileStorageService;
@@ -37,6 +38,7 @@ public class BasicPostServiceImpl implements PostService {
   private final WorldRepository worldRepository;
   private final UserRepository userRepository;
   private final LikeRepository likeRepository;
+  private final FirstPostGreetingReserver firstPostGreetingReserver;
 
   @Override
   @Transactional
@@ -67,6 +69,11 @@ public class BasicPostServiceImpl implements PostService {
         .build();
 
     Post saved = postRepository.save(post);
+
+    // 이 캐릭터의 첫 글이면 봇 인사 예약
+    if (postRepository.countByAvatar(avatar) == 1) {
+      firstPostGreetingReserver.reserve();
+    }
 
     log.info("[Post] 생성 완료: postId={}, userId={}", saved.getId(), userId);
 
