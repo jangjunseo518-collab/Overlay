@@ -73,7 +73,11 @@ public class GeminiTextGenerator implements AiTextGenerator {
 
     String finishReason = candidate.path("finishReason").asText("");
     if (!finishReason.isEmpty() && !"STOP".equals(finishReason)) {
-      log.warn("[Gemini] 정상 종료가 아닙니다: finishReason={}", finishReason);
+      // 도중에 끊긴 응답은 저장하지 않는다. 원인 파악용으로 사용량 정보도 남긴다
+      log.warn("[Gemini] 정상 종료가 아니라 버립니다: finishReason={}, usage={}",
+          finishReason, root.path("usageMetadata"));
+      throw new IllegalStateException(
+          "Gemini 응답이 끝까지 생성되지 않았습니다: finishReason=" + finishReason);
     }
 
     // 텍스트가 여러 파트로 나뉘어 올 수 있으므로 모두 이어 붙인다
