@@ -1,7 +1,9 @@
 package com.overlay.overlay.global.ai;
 
 import com.overlay.overlay.avatar.entity.Avatar;
+import com.overlay.overlay.avatar.entity.BotNote;
 import com.overlay.overlay.avatar.repository.AvatarRepository;
+import com.overlay.overlay.avatar.repository.BotNoteRepository;
 import com.overlay.overlay.global.exception.CustomException;
 import com.overlay.overlay.global.exception.ErrorCode;
 import com.overlay.overlay.post.entity.Comment;
@@ -29,7 +31,11 @@ public class BotCommentService {
   private final PostRepository postRepository;
   private final CommentRepository commentRepository;
   private final BotPersonaProvider botPersonaProvider; // 캐릭터별 프롬프트/생성기 제공자
+  private final BotNoteRepository botNoteRepository;
   private final Random random = new Random();
+
+  // 공개 글/댓글에서 사용자 소개글을 떠올릴 확률
+  private static final double NOTE_USE_RATE = 0.4;
 
   // 첫 글 인사: 봇 댓글이 하나도 없는 캐릭터의 첫 글 중 가장 오래된 글에 인사
   // true: 인사함, false: 인사할 첫 글 없음
@@ -70,7 +76,8 @@ public class BotCommentService {
 
     Post target = pickFromLatest(candidates);
 
-    String prompt = botPersonaProvider.buildUserCommentPrompt(botAvatarId, target);
+    String partnerNote = pickPublicNote(target.getAvatar().getId(), botAvatarId);
+    String prompt = botPersonaProvider.buildUserCommentPrompt(botAvatarId, target, partnerNote);
     String content = botPersonaProvider.generate(botAvatarId, prompt);
 
     saveComment(botAvatarId, target, null, content);
@@ -116,7 +123,9 @@ public class BotCommentService {
     Comment targetComment = candidates.get(0);
     Post targetPost = targetComment.getPost();
 
-    String prompt = botPersonaProvider.buildReplyPrompt(botAvatarId, targetPost, targetComment);
+    String partnerNote = pickPublicNote(targetComment.getAvatar().getId(), botAvatarId);
+    String prompt = botPersonaProvider.buildReplyPrompt(
+        botAvatarId, targetPost, targetComment, partnerNote);
     String content = botPersonaProvider.generate(botAvatarId, prompt);
 
     saveComment(botAvatarId, targetPost, targetComment, content);
@@ -136,12 +145,30 @@ public class BotCommentService {
     Comment targetComment = candidates.get(0);
     Post targetPost = targetComment.getPost();
 
-    String prompt = botPersonaProvider.buildReplyPrompt(botAvatarId, targetPost, targetComment);
+    String prompt = botPersonaProvider.buildReplyPrompt(
+        botAvatarId, targetPost, targetComment, null);
+
     String content = botPersonaProvider.generate(botAvatarId, prompt);
 
     saveComment(botAvatarId, targetPost, targetComment, content);
 
     log.info("[BotComment] 봇 댓글 답글 생성 완료: botAvatarId={}, commentId={}", botAvatarId, targetComment.getId());
+  }
+
+  // 일부 확률로만 소개글을 쓴다. 걸러지면 DB 조회도 하지 않는다
+  private String pickPublicNote(Long userAvatarId, Long botAvatarId) {
+    if (random.nextDouble() >= NOTE_USE_RATE) {
+      return null;
+    }
+    return findPublicNote(userAvatarId, botAvatarId);
+  }
+
+  // 공개 글/댓글에는 사용자가 공개를 허용한 소개글만 쓴다
+  String findPublicNote(Long userAvatarId, Long botAvatarId) {
+    return botNoteRepository.findByAvatarIdAndBotAvatarId(userAvatarId, botAvatarId)
+        .filter(BotNote::isPublicAllowed)
+        .map(BotNote::getNote)
+        .orElse(null);
   }
 
   private boolean decideSameWorld(Long botAvatarId) {
