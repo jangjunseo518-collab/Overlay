@@ -1,6 +1,8 @@
 package com.overlay.overlay.global.ai;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 // 봇 세계관(Crossing Lane)의 설정 목록: 마을 장소·주민, 차원, 지역과 마법생물, 길드와 미궁.
 // 게시글 생성(BotPostService)과 DM 답장이 같은 설정을 쓰도록 한곳에 모아 둔다.
@@ -132,4 +134,58 @@ public final class BotWorldLore {
   public static final List<String> DUNGEON_DEEP_PLACES = List.of("미궁 심층부", "미궁 최하층");
   public static final List<String> DUNGEON_UPPER_PLACES = List.of("미궁 상층부", "미궁 중간 계층");
   public static final List<String> GATHERING_PLACES = List.of("숲 어귀", "미궁 입구");
+
+  // ===================== DM 답장용 설정 =====================
+
+  /**
+   * DM 답장 프롬프트에 넣을, 해당 봇이 아는 세계의 설정. 봇마다 관련 있는 것만 골라서 길이를 줄인다.
+   * 설정이 없는 봇이면 null.
+   */
+  public static String forDm(Long botAvatarId) {
+    if (botAvatarId == null) {
+      return null;
+    }
+    return switch (botAvatarId.intValue()) {
+      case 1000 -> "마을 장소: " + String.join(", ", DAON_PLACES) + "\n"
+          + "마을 주민:\n" + bullets(VILLAGERS);
+      case 1001 -> "맡는 일:\n" + bullets(NOX_DUTY_TYPES);
+      case 1002 -> "다녀온 적 있는 차원:\n" + bullets(MELO_FAVORITE_DIMENSIONS);
+      case 1003 -> "자주 가는 곳: "
+          + String.join(", ", merge(SOCIAL_PLACES, WORK_PLACES, TRAINING_PLACES, DUNGEON_DEEP_PLACES))
+          + "\n상대해 온 상위 마물 예:\n" + bullets(HIGH_TIER_MONSTERS);
+      case 1004 -> "자주 가는 곳: "
+          + String.join(", ", merge(SOCIAL_PLACES, TRAINING_PLACES, DUNGEON_UPPER_PLACES))
+          + "\n사냥하는 하급 마물 예:\n" + bullets(LOW_TIER_MONSTERS);
+      case 1005 -> "재료를 구하러 가는 곳: " + String.join(", ", merge(GATHERING_PLACES, TRAINING_PLACES));
+      case 1006, 1007 -> "차원의 지역과 생물:\n" + regions();
+      default -> null;
+    };
+  }
+
+  private static String bullets(List<String> items) {
+    StringBuilder sb = new StringBuilder();
+    for (String item : items) {
+      sb.append("- ").append(item).append("\n");
+    }
+    return sb.toString();
+  }
+
+  // 여러 목록을 중복 없이 이어 붙인다
+  @SafeVarargs
+  private static List<String> merge(List<String>... lists) {
+    Set<String> merged = new LinkedHashSet<>();
+    for (List<String> list : lists) {
+      merged.addAll(list);
+    }
+    return List.copyOf(merged);
+  }
+
+  private static String regions() {
+    StringBuilder sb = new StringBuilder();
+    for (BeastRegion region : BEAST_REGIONS) {
+      sb.append("- ").append(region.env())
+          .append(" (서식 생물: ").append(String.join("; ", region.creatures())).append(")\n");
+    }
+    return sb.toString();
+  }
 }

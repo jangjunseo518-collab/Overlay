@@ -328,6 +328,19 @@ class DmBotReplyServiceTest extends IntegrationTestSupport {
     assertThat(state.getWindowLimit()).isBetween(10, 20);
   }
 
+  @Test
+  void 프롬프트에_봇의_세계관_설정이_들어간다() {
+    humanSays("안녕");
+    reserveReply(LocalDateTime.now().minusSeconds(1));
+    when(botPersonaProvider.generate(eq(BOT_ID), anyString())).thenReturn("네");
+
+    replyService.processDueReplies();
+
+    ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
+    verify(botPersonaProvider).generate(eq(BOT_ID), prompt.capture());
+    assertThat(prompt.getValue()).contains("[세계관 설정]", "한스");
+  }
+
   // 구간 상태를 미리 정해 두고 예약한다 (startedAt부터 시작한 구간에서 이미 count번 답장한 상태)
   private void reserveReplyInWindow(LocalDateTime dueAt, LocalDateTime startedAt,
       int limit, int count) {

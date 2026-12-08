@@ -10,6 +10,7 @@ import com.overlay.overlay.dm.repository.DmConversationRepository;
 import com.overlay.overlay.dm.repository.DmMessageRepository;
 import com.overlay.overlay.global.ai.BotPersonaProvider;
 import com.overlay.overlay.global.ai.BotPersonaTexts;
+import com.overlay.overlay.global.ai.BotWorldLore;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -160,6 +161,7 @@ public class DmBotReplyService {
 
     String prompt = DmBotPromptBuilder.build(
         BotPersonaTexts.getCharacterDescription(botId),
+        BotWorldLore.forDm(botId),
         human.getName() != null ? human.getName() : UNKNOWN_PARTNER_NAME,
         botId, history, lastBotMessageId);
     return new Prepared(prompt, false, userId);
