@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 import java.util.concurrent.ThreadLocalRandom;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 
 // 사용자가 봇에게 DM을 보냈을 때: 연속 전송 제한 확인과 답장 예약
 @Service
@@ -18,8 +19,11 @@ import org.springframework.stereotype.Service;
 public class DmBotReservationService {
 
   static final int MAX_PENDING_USER_MESSAGES = 10;
-  static final int MIN_DELAY_SECONDS = 5;
-  static final int MAX_DELAY_SECONDS = 120;
+  @Value("${dm.bot.reply-delay-min-seconds:5}")
+  private int minDelaySeconds;
+
+  @Value("${dm.bot.reply-delay-max-seconds:10}")
+  private int maxDelaySeconds;
 
   private final BotPersonaProvider botPersonaProvider;
   private final DmMessageRepository messageRepository;
@@ -52,7 +56,9 @@ public class DmBotReservationService {
     }
 
     LocalDateTime now = LocalDateTime.now();
-    long delay = ThreadLocalRandom.current().nextLong(MIN_DELAY_SECONDS, MAX_DELAY_SECONDS + 1);
+    int min = Math.max(1, minDelaySeconds);
+    int max = Math.max(min, maxDelaySeconds);
+    long delay = ThreadLocalRandom.current().nextLong(min, max + 1L);
 
     botStateRepository.insertIfAbsent(conversation.getId(), partnerId, now);
     botStateRepository.scheduleIfNone(conversation.getId(), now.plusSeconds(delay), now);
