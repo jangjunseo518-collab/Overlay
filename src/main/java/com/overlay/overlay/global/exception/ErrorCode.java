@@ -54,6 +54,9 @@ public enum ErrorCode {
   //예상치 못한 예외
   INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생 했습니다."),
 
+  //관리자
+  ADMIN_ONLY(HttpStatus.FORBIDDEN, "관리자만 사용할 수 있습니다."),
+
   //신고
   INVALID_REPORT_TARGET(HttpStatus.BAD_REQUEST, "존재하지 않는 신고 대상입니다."),
 
@@ -64,6 +67,8 @@ public enum ErrorCode {
   DM_PARTNER_LEFT(HttpStatus.CONFLICT, "상대방이 나간 대화방입니다."),
   DM_CONVERSATION_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 대화방입니다."),
   DM_FORBIDDEN(HttpStatus.FORBIDDEN, "참여 중인 대화방만 이용할 수 있습니다."),
+  DM_BOT_PENDING_LIMIT(HttpStatus.TOO_MANY_REQUESTS,
+      "봇이 답장하기 전에는 메시지를 연속으로 10개까지만 보낼 수 있습니다."),
 
   //토큰
   INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "유효하지 않거나 만료된 토큰입니다. 다시 로그인해주세요.");

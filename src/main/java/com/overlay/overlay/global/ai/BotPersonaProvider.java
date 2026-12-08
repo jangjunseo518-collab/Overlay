@@ -94,4 +94,10 @@ public class BotPersonaProvider {
     }
     return generator.generate(prompt);
   }
+
+  // 봇 캐릭터인지 확인
+  public boolean isBot(Long avatarId) {
+    return avatarId != null && botGeneratorMap.containsKey(avatarId);
+  }
+
 }

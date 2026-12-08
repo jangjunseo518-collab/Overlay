@@ -60,13 +60,36 @@ public class GeminiTextGenerator implements AiTextGenerator {
     }
   }
 
-  private String extractText(String responseJson) throws Exception {
+  // 응답 JSON에서 본문 텍스트를 뽑는다 (테스트에서 호출할 수 있게 package-private)
+  String extractText(String responseJson) throws Exception {
     JsonNode root = objectMapper.readTree(responseJson);
-    return root
-        .path("candidates").get(0)
-        .path("content")
-        .path("parts").get(0)
-        .path("text")
-        .asText();
+
+    JsonNode candidate = root.path("candidates").path(0);
+    if (candidate.isMissingNode()) {
+      // 프롬프트가 차단되었거나 후보가 없는 경우
+      throw new IllegalStateException(
+          "Gemini 응답에 후보가 없습니다: " + root.path("promptFeedback"));
+    }
+
+    String finishReason = candidate.path("finishReason").asText("");
+    if (!finishReason.isEmpty() && !"STOP".equals(finishReason)) {
+      log.warn("[Gemini] 정상 종료가 아닙니다: finishReason={}", finishReason);
+    }
+
+    // 텍스트가 여러 파트로 나뉘어 올 수 있으므로 모두 이어 붙인다
+    StringBuilder text = new StringBuilder();
+    for (JsonNode part : candidate.path("content").path("parts")) {
+      if (part.path("thought").asBoolean(false)) {
+        continue;   // 생각 요약 파트는 본문이 아니다
+      }
+      text.append(part.path("text").asText(""));
+    }
+
+    String result = text.toString().strip();
+    if (result.isEmpty()) {
+      throw new IllegalStateException(
+          "Gemini 응답에 텍스트가 없습니다: finishReason=" + finishReason);
+    }
+    return result;
   }
 }
