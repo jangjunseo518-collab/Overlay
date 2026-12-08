@@ -106,6 +106,17 @@ class DmBotReplyServiceTest extends IntegrationTestSupport {
         conversation.getId(), 0L, PageRequest.of(0, 20));   // 최근 순
   }
 
+  // 이미 failures번 연속 실패한 상태로 예약한다
+  private void reserveReplyAfterFailures(int failures) {
+    DmBotState state = DmBotState.create(conversation.getId(), BOT_ID);
+    state.scheduleReply(LocalDateTime.now().minusSeconds(1));
+    for (int i = 0; i < failures; i++) {
+      state.recordFailure();
+    }
+    botStateRepository.save(state);
+    em.flush();
+  }
+
   @Test
   void 쌓인_메시지에_한_번만_답장하고_읽음_처리한다() {
     humanSays("안녕");
@@ -182,7 +193,7 @@ class DmBotReplyServiceTest extends IntegrationTestSupport {
   }
 
   @Test
-  void 생성에_실패하면_답장은_없고_잠시_뒤로_다시_예약된다() {
+  void 첫_실패는_답장_없이_20초_뒤로_다시_예약된다() {
     humanSays("안녕");
     reserveReply(LocalDateTime.now().minusSeconds(1));
     when(botPersonaProvider.generate(eq(BOT_ID), anyString()))
@@ -191,8 +202,57 @@ class DmBotReplyServiceTest extends IntegrationTestSupport {
     replyService.processDueReplies();
 
     assertThat(latestMessages()).hasSize(1);   // 답장 없음
-    DmBotState state = botStateRepository.findById(conversation.getId()).orElseThrow();
+    DmBotState state = reloadState();
+    assertThat(state.getReplyAttempts()).isEqualTo(1);
+    assertThat(state.getReplyDueAt()).isAfter(LocalDateTime.now().plusSeconds(10));
+    assertThat(state.getReplyDueAt()).isBefore(LocalDateTime.now().plusSeconds(25));
+  }
+
+  @Test
+  void 두번째_실패는_40초_뒤로_다시_예약된다() {
+    humanSays("안녕");
+    reserveReplyAfterFailures(1);
+    when(botPersonaProvider.generate(eq(BOT_ID), anyString()))
+        .thenThrow(new IllegalStateException("Gemini 오류"));
+
+    replyService.processDueReplies();
+
+    assertThat(latestMessages()).hasSize(1);
+    DmBotState state = reloadState();
+    assertThat(state.getReplyAttempts()).isEqualTo(2);
     assertThat(state.getReplyDueAt()).isAfter(LocalDateTime.now().plusSeconds(30));
+    assertThat(state.getReplyDueAt()).isBefore(LocalDateTime.now().plusSeconds(45));
+  }
+
+  @Test
+  void 세번째_실패는_자리_비움_메시지로_답하고_횟수를_초기화한다() {
+    humanSays("안녕");
+    reserveReplyAfterFailures(2);
+    when(botPersonaProvider.generate(eq(BOT_ID), anyString()))
+        .thenThrow(new IllegalStateException("Gemini 오류"));
+
+    replyService.processDueReplies();
+
+    List<DmMessage> messages = latestMessages();
+    assertThat(messages).hasSize(2);
+    assertThat(messages.get(0).getSenderAvatarId()).isEqualTo(BOT_ID);
+    assertThat(DmBotAwayMessages.ALL).contains(messages.get(0).getContent());
+    DmBotState state = reloadState();
+    assertThat(state.getReplyAttempts()).isZero();
+    assertThat(state.getReplyDueAt()).isNull();
+    assertThat(state.getWindowReplyCount()).isEqualTo(1);
+  }
+
+  @Test
+  void 성공하면_연속_실패_횟수가_초기화된다() {
+    humanSays("안녕");
+    reserveReplyAfterFailures(2);
+    when(botPersonaProvider.generate(eq(BOT_ID), anyString())).thenReturn("네");
+
+    replyService.processDueReplies();
+
+    assertThat(latestMessages().get(0).getContent()).isEqualTo("네");
+    assertThat(reloadState().getReplyAttempts()).isZero();
   }
 
   @Test

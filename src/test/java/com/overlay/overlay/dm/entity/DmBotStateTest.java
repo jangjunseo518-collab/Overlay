@@ -87,4 +87,16 @@ class DmBotStateTest {
     assertThat(s.isWindowFull()).isFalse();
     assertThat(s.isNextReplyTheLast()).isFalse();
   }
+
+  @Test
+  void 실패는_연속_횟수로_세고_답장하면_초기화된다() {
+    DmBotState s = DmBotState.create(1L, 1000L);
+
+    assertThat(s.recordFailure()).isEqualTo(1);
+    assertThat(s.recordFailure()).isEqualTo(2);
+
+    s.recordReply();
+
+    assertThat(s.getReplyAttempts()).isZero();
+  }
 }
