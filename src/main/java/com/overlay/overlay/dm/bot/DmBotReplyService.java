@@ -33,6 +33,8 @@ public class DmBotReplyService {
   static final int MAX_WINDOW_LIMIT = 20;
   static final int COOLDOWN_JITTER_MIN_SECONDS = 5;
   static final int COOLDOWN_JITTER_MAX_SECONDS = 30;
+  static final int DEFER_MIN_SECONDS = 10;
+  static final int DEFER_MAX_SECONDS = 25;
 
   private static final int BATCH_SIZE = 5;
   private static final int HISTORY_SIZE = 20;
@@ -45,10 +47,11 @@ public class DmBotReplyService {
   private final DmMessageRepository messageRepository;
   private final AvatarRepository avatarRepository;
   private final BotPersonaProvider botPersonaProvider;
+  private final DmBotQuotaService quotaService;
   private final TransactionTemplate tx;
 
-  // prompt가 null이고 away가 true면 Gemini 없이 자리 비움 메시지를 보낸다
-  private record Prepared(String prompt, boolean away) {
+  // away가 true면 Gemini 없이 자리 비움 메시지를 보낸다. userId는 상대 계정(한도 계산용)
+  private record Prepared(String prompt, boolean away, Long userId) {
   }
 
   // 답장 시각이 된 방들을 처리한다 (스케줄러가 몇 초마다 호출)
@@ -83,10 +86,20 @@ public class DmBotReplyService {
       return;   // 답할 메시지가 없거나, 방이 없어졌거나, 쿨다운 중이다
     }
 
-    // 2) 트랜잭션 밖: Gemini 호출 (구간의 마지막 답장은 호출 없이 템플릿)
-    String text = prepared.away()
-        ? DmBotAwayMessages.random()
-        : clean(botPersonaProvider.generate(botId, prepared.prompt()));
+    // 2) 트랜잭션 밖: 한도를 확인하고 Gemini 호출 (구간의 마지막 답장은 호출 없이 템플릿)
+    String text;
+    if (prepared.away()) {
+      text = DmBotAwayMessages.random();
+    } else {
+      DmBotQuotaService.Result quota = quotaService.tryAcquire(botId, prepared.userId());
+      if (quota == DmBotQuotaService.Result.MINUTE_LIMIT) {
+        deferReply(conversationId);   // 잠시 뒤에 다시 시도한다 (답장으로 세지 않는다)
+        return;
+      }
+      text = quota == DmBotQuotaService.Result.OK
+          ? clean(botPersonaProvider.generate(botId, prepared.prompt()))
+          : DmBotAwayMessages.random();   // 일일 한도를 다 썼으면 템플릿으로 대체
+    }
 
     // 3) 짧은 트랜잭션: 답장 저장
     tx.executeWithoutResult(s -> saveReply(conversationId, botId, text));
@@ -99,6 +112,10 @@ public class DmBotReplyService {
       return null;   // 방이 없거나 상대가 나갔다
     }
     Long humanId = conversation.partnerOf(botId);
+    Avatar human = avatarRepository.findById(humanId).orElse(null);
+    if (human == null) {
+      return null;
+    }
 
     long lastBotMessageId = messageRepository
         .findTopByConversationIdAndSenderAvatarIdOrderByIdDesc(conversationId, botId)
@@ -135,18 +152,16 @@ public class DmBotReplyService {
     // 봇이 메시지를 읽었다고 표시 (사용자 화면에 "읽음"이 뜬다)
     conversation.markRead(botId, lastHumanMessageId);
 
+    Long userId = human.getUser().getId();
     if (state.isNextReplyTheLast()) {
-      return new Prepared(null, true);
+      return new Prepared(null, true, userId);
     }
-
-    String partnerName = avatarRepository.findById(humanId)
-        .map(Avatar::getName)
-        .orElse(UNKNOWN_PARTNER_NAME);
 
     String prompt = DmBotPromptBuilder.build(
         BotPersonaTexts.getCharacterDescription(botId),
-        partnerName, botId, history, lastBotMessageId);
-    return new Prepared(prompt, false);
+        human.getName() != null ? human.getName() : UNKNOWN_PARTNER_NAME,
+        botId, history, lastBotMessageId);
+    return new Prepared(prompt, false, userId);
   }
 
   private void saveReply(Long conversationId, Long botId, String text) {
@@ -160,6 +175,14 @@ public class DmBotReplyService {
     botStateRepository.findById(conversationId).ifPresent(DmBotState::recordReply);
 
     log.info("[DM봇] 답장 전송: conversationId={}, botAvatarId={}", conversationId, botId);
+  }
+
+  // 분당 한도에 걸렸으면 잠시 뒤로 미룬다
+  private void deferReply(Long conversationId) {
+    int delay = ThreadLocalRandom.current().nextInt(DEFER_MIN_SECONDS, DEFER_MAX_SECONDS + 1);
+    tx.executeWithoutResult(s -> botStateRepository.findById(conversationId)
+        .ifPresent(state -> state.rescheduleReply(LocalDateTime.now().plusSeconds(delay))));
+    log.info("[DM봇] 분당 한도, {}초 뒤로 미룸: conversationId={}", delay, conversationId);
   }
 
   // 생성 결과가 비었으면 실패로 보고, 너무 길면 DB 제한에 맞게 자른다
@@ -180,7 +203,7 @@ public class DmBotReplyService {
         .nextInt(COOLDOWN_JITTER_MIN_SECONDS, COOLDOWN_JITTER_MAX_SECONDS + 1);
   }
 
-  // 임시 처리: 실패하면 잠시 뒤 다시 시도한다 (횟수 제한과 템플릿은 B-4b에서 붙인다)
+  // 임시 처리: 실패하면 잠시 뒤 다시 시도한다 (횟수 제한과 템플릿은 B-4c에서 붙인다)
   private void retryLater(Long conversationId) {
     tx.executeWithoutResult(s -> botStateRepository.findById(conversationId)
         .ifPresent(state -> state.rescheduleReply(

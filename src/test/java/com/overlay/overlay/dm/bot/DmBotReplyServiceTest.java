@@ -33,10 +33,12 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 @Transactional
+@TestPropertySource(properties = "dm.bot.key-minute-limit=1000")
 class DmBotReplyServiceTest extends IntegrationTestSupport {
 
   private static final AtomicInteger COUNTER = new AtomicInteger();
