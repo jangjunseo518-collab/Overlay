@@ -52,6 +52,9 @@ jwt:
   secret: ${JWT_SECRET}
   access-token-expiration: 3600000
 
+admin:
+  api-key: ${ADMIN_API_KEY:}
+
 ai:
   gemini:
     daon-key: ${GEMINI_KEY_DAON}
