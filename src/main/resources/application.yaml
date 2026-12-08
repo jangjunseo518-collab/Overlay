@@ -60,6 +60,8 @@ dm:
     key-daily-limit: ${DM_BOT_KEY_DAILY_LIMIT:150}
     key-minute-limit: ${DM_BOT_KEY_MINUTE_LIMIT:8}
     user-daily-limit: ${DM_BOT_USER_DAILY_LIMIT:30}
+    reply-delay-min-seconds: ${DM_BOT_REPLY_DELAY_MIN:5}
+    reply-delay-max-seconds: ${DM_BOT_REPLY_DELAY_MAX:10}
 
 ai:
   gemini:

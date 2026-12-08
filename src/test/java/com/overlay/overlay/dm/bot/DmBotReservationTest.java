@@ -88,7 +88,7 @@ class DmBotReservationTest extends IntegrationTestSupport {
   }
 
   @Test
-  void 봇에게_보내면_5초에서_2분_사이로_답장이_예약된다() {
+  void 봇에게_보내면_5초에서_10초_사이로_답장이_예약된다() {
     LocalDateTime before = LocalDateTime.now();
 
     Long conversationId = sendToBot("안녕");
@@ -96,7 +96,7 @@ class DmBotReservationTest extends IntegrationTestSupport {
     LocalDateTime dueAt = stateOf(conversationId).getReplyDueAt();
     assertThat(dueAt).isNotNull();
     assertThat(dueAt).isAfterOrEqualTo(before.plusSeconds(4));
-    assertThat(dueAt).isBeforeOrEqualTo(LocalDateTime.now().plusSeconds(121));
+    assertThat(dueAt).isBeforeOrEqualTo(LocalDateTime.now().plusSeconds(11));
     assertThat(stateOf(conversationId).getBotAvatarId()).isEqualTo(BOT_ID);
   }
 
