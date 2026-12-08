@@ -28,7 +28,8 @@ class DmBotPromptBuilderTest {
         msg(3, HUMAN, "두번째 질문"),
         msg(4, HUMAN, "세번째 질문"));
 
-    String prompt = DmBotPromptBuilder.build("[캐릭터: 테스트]", "여행자", BOT, history, 2L);
+    String prompt = DmBotPromptBuilder.build(
+        "[캐릭터: 테스트]", null, "여행자", BOT, history, 2L);
 
     assertThat(prompt).contains("[캐릭터: 테스트]");
     assertThat(prompt).contains("[답하지 않은 상대의 메시지 2개]");
@@ -45,9 +46,32 @@ class DmBotPromptBuilderTest {
   void 이전_대화가_없으면_없음으로_표시한다() {
     List<DmMessage> history = List.of(msg(1, HUMAN, "안녕"));
 
-    String prompt = DmBotPromptBuilder.build("[캐릭터: 테스트]", "여행자", BOT, history, 0L);
+    String prompt = DmBotPromptBuilder.build(
+        "[캐릭터: 테스트]", null, "여행자", BOT, history, 0L);
 
     assertThat(prompt).contains("[이전 대화]\n(없음)");
     assertThat(prompt).contains("[답하지 않은 상대의 메시지 1개]");
   }
+
+  @Test
+  void 세계관_설정이_있으면_프롬프트에_들어간다() {
+    List<DmMessage> history = List.of(msg(1, HUMAN, "안녕"));
+
+    String prompt = DmBotPromptBuilder.build(
+        "[캐릭터: 테스트]", "마을 장소: 텃밭, 광장", "여행자", BOT, history, 0L);
+
+    assertThat(prompt).contains("[세계관 설정]", "마을 장소: 텃밭, 광장", "나열하지 마세요");
+  }
+
+  @Test
+  void 세계관_설정이_없으면_섹션을_넣지_않는다() {
+    List<DmMessage> history = List.of(msg(1, HUMAN, "안녕"));
+
+    String nullLore = DmBotPromptBuilder.build("[캐릭터: 테스트]", null, "여행자", BOT, history, 0L);
+    String blankLore = DmBotPromptBuilder.build("[캐릭터: 테스트]", "  ", "여행자", BOT, history, 0L);
+
+    assertThat(nullLore).doesNotContain("[세계관 설정]");
+    assertThat(blankLore).doesNotContain("[세계관 설정]");
+  }
+
 }

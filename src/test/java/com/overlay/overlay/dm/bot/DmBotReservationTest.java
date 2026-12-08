@@ -145,4 +145,18 @@ class DmBotReservationTest extends IntegrationTestSupport {
 
     assertThat(again).isEqualTo(conversationId);
   }
+
+  @Test
+  void 나갔다_다시_방을_만들면_나가기_전_메시지는_연속_전송에_세지_않는다() {
+    Long conversationId = null;
+    for (int i = 1; i <= 10; i++) {
+      conversationId = sendToBot("메시지 " + i);
+    }
+    dmService.leaveConversation(user.getId(), conversationId);
+
+    Long again = sendToBot("다시 왔어요");
+
+    assertThat(again).isEqualTo(conversationId);
+  }
+
 }

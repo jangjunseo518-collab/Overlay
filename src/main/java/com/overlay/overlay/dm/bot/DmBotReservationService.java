@@ -40,8 +40,10 @@ public class DmBotReservationService {
         .findTopByConversationIdAndSenderAvatarIdOrderByIdDesc(conversation.getId(), partnerId)
         .map(DmMessage::getId)
         .orElse(0L);
+    // 나가기 전 메시지는 봇이 읽지 않으니, 둘 중 더 나중 기준으로 센다
+    long countAfterId = Math.max(lastBotMessageId, conversation.visibleFromId(senderId));
     long pending = messageRepository.countByConversationIdAndSenderAvatarIdAndIdGreaterThan(
-        conversation.getId(), senderId, lastBotMessageId);
+        conversation.getId(), senderId, countAfterId);
 
     if (pending >= MAX_PENDING_USER_MESSAGES) {
       throw new CustomException(ErrorCode.DM_BOT_PENDING_LIMIT);
