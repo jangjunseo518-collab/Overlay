@@ -39,7 +39,8 @@ public class DmBotReplyService {
   private static final int BATCH_SIZE = 5;
   private static final int HISTORY_SIZE = 20;
   private static final int MAX_REPLY_LENGTH = 1000;
-  private static final int RETRY_DELAY_SECONDS = 60;
+  static final int MAX_ATTEMPTS = 3;                              // 처음 시도 + 재시도 2회
+  static final int[] RETRY_DELAY_SECONDS = {20, 40};              // 1번째, 2번째 실패 뒤 대기
   private static final String UNKNOWN_PARTNER_NAME = "상대";
 
   private final DmBotStateRepository botStateRepository;
@@ -74,7 +75,7 @@ public class DmBotReplyService {
         reply(conversationId, botId);
       } catch (Exception e) {
         log.error("[DM봇] 답장 실패: conversationId={}, botAvatarId={}", conversationId, botId, e);
-        retryLater(conversationId);
+        handleFailure(conversationId, botId);
       }
     }
   }
@@ -203,10 +204,27 @@ public class DmBotReplyService {
         .nextInt(COOLDOWN_JITTER_MIN_SECONDS, COOLDOWN_JITTER_MAX_SECONDS + 1);
   }
 
-  // 임시 처리: 실패하면 잠시 뒤 다시 시도한다 (횟수 제한과 템플릿은 B-4c에서 붙인다)
-  private void retryLater(Long conversationId) {
-    tx.executeWithoutResult(s -> botStateRepository.findById(conversationId)
-        .ifPresent(state -> state.rescheduleReply(
-            LocalDateTime.now().plusSeconds(RETRY_DELAY_SECONDS))));
+  // 실패를 기록한다: 횟수가 남았으면 잠시 뒤 재시도, 다 썼으면 자리 비움 메시지로 답한다
+  private void handleFailure(Long conversationId, Long botId) {
+    try {
+      tx.executeWithoutResult(s -> {
+        DmBotState state = botStateRepository.findById(conversationId).orElse(null);
+        if (state == null) {
+          return;
+        }
+
+        int attempts = state.recordFailure();
+        if (attempts >= MAX_ATTEMPTS) {
+          log.warn("[DM봇] 재시도 {}회 모두 실패, 자리 비움 메시지로 대체: conversationId={}",
+              attempts, conversationId);
+          saveReply(conversationId, botId, DmBotAwayMessages.random());   // 저장하면 실패 횟수도 초기화된다
+        } else {
+          state.rescheduleReply(
+              LocalDateTime.now().plusSeconds(RETRY_DELAY_SECONDS[attempts - 1]));
+        }
+      });
+    } catch (Exception e) {
+      log.error("[DM봇] 실패 처리도 실패: conversationId={}", conversationId, e);
+    }
   }
 }

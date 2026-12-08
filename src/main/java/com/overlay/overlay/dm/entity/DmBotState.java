@@ -29,6 +29,9 @@ public class DmBotState {
   @Column(name = "window_started_at")
   private LocalDateTime windowStartedAt;
 
+  @Column(name = "reply_attempts", nullable = false)
+  private int replyAttempts;
+
   @Column(name = "window_reply_count", nullable = false)
   private int windowReplyCount;
 
@@ -90,7 +93,15 @@ public class DmBotState {
 
   public void recordReply() {
     windowReplyCount++;
+    replyAttempts = 0;   // 답장했으니 연속 실패 횟수를 되돌린다
     touch();
+  }
+
+  // 답장 생성 실패를 기록하고, 연속 실패 횟수를 돌려준다
+  public int recordFailure() {
+    replyAttempts++;
+    touch();
+    return replyAttempts;
   }
 
   // 지금 보낼 답장이 이번 구간의 마지막(N번째)이라 자리 비움 메시지여야 하는지
