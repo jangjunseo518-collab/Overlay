@@ -63,4 +63,8 @@ public interface DmMessageRepository extends JpaRepository<DmMessage, Long> {
       """)
   long countUnreadTotal(@Param("avatarId") Long avatarId);
 
+  // 방에서 특정 캐릭터가 마지막으로 보낸 메시지
+  Optional<DmMessage> findTopByConversationIdAndSenderAvatarIdOrderByIdDesc(
+      Long conversationId, Long senderAvatarId);
+
 }
