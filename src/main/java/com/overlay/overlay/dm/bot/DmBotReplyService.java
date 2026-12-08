@@ -1,7 +1,9 @@
 package com.overlay.overlay.dm.bot;
 
 import com.overlay.overlay.avatar.entity.Avatar;
+import com.overlay.overlay.avatar.entity.BotNote;
 import com.overlay.overlay.avatar.repository.AvatarRepository;
+import com.overlay.overlay.avatar.repository.BotNoteRepository;
 import com.overlay.overlay.dm.entity.DmBotAwayReason;
 import com.overlay.overlay.dm.entity.DmBotState;
 import com.overlay.overlay.dm.entity.DmConversation;
@@ -53,6 +55,7 @@ public class DmBotReplyService {
   private final DmConversationRepository conversationRepository;
   private final DmMessageRepository messageRepository;
   private final AvatarRepository avatarRepository;
+  private final BotNoteRepository botNoteRepository;
   private final BotPersonaProvider botPersonaProvider;
   private final DmBotQuotaService quotaService;
   private final TransactionTemplate tx;
@@ -192,10 +195,15 @@ public class DmBotReplyService {
       return new Prepared(null, true, userId, plan);
     }
 
+    String partnerNote = botNoteRepository.findByAvatarIdAndBotAvatarId(humanId, botId)
+        .map(BotNote::getNote)
+        .orElse(null);
+
     String prompt = DmBotPromptBuilder.build(
         BotPersonaTexts.getCharacterDescription(botId),
         BotWorldLore.forDm(botId),
         human.getName() != null ? human.getName() : UNKNOWN_PARTNER_NAME,
+        human.getBio(), partnerNote,
         botId, history, lastBotMessageId);
     return new Prepared(prompt, false, userId, null);
   }
