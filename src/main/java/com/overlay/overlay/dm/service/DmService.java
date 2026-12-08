@@ -18,10 +18,17 @@ public interface DmService {
                               Long userId, Long conversationId,
                               Long afterId, Long beforeId, int size);
 
+  // markRead=false면 가져와도 읽음 처리하지 않는다 (위를 보는 중 폴링용)
+  DmConversationDetailResponse getMessages(
+      Long userId, Long conversationId,
+      Long afterId, Long beforeId, int size, boolean markRead);
+
   void leaveConversation(Long userId, Long conversationId);
 
   long getUnreadCount(Long userId);
 
   Long findConversationIdWith(Long userId, Long targetAvatarId);
+
+
 
 }

@@ -64,10 +64,11 @@ public class DmController {
       @PathVariable Long conversationId,
       @RequestParam(required = false) Long afterId,
       @RequestParam(required = false) Long beforeId,
-      @RequestParam(defaultValue = "30") int size
+      @RequestParam(defaultValue = "30") int size,
+      @RequestParam(defaultValue = "true") boolean markRead
   ) {
     return ResponseEntity.ok(
-        dmService.getMessages(userId, conversationId, afterId, beforeId, size));
+        dmService.getMessages(userId, conversationId, afterId, beforeId, size, markRead));
   }
 
   // 상대 캐릭터를 지정해 보내기 (방이 없으면 생성)

@@ -345,4 +345,51 @@ class DmServiceTest extends IntegrationTestSupport {
         .isNull();
   }
 
+  @Test
+  void markRead가_false면_가져가도_읽음_처리되지_않는다() {
+    DmMessageResponse sent = aSendsToB("안녕");
+    Long conversationId = sent.conversationId();
+
+    DmConversationDetailResponse bView =
+        dmService.getMessages(userB.getId(), conversationId, null, null, 30, false);
+    assertThat(bView.messages()).hasSize(1);
+
+    assertThat(dmService.getUnreadCount(userB.getId())).isEqualTo(1);
+    DmConversationDetailResponse aView =
+        dmService.getMessages(userA.getId(), conversationId, null, null, 30);
+    assertThat(aView.partnerLastReadId()).isZero();   // 아직 상대가 안 읽은 것으로 보인다
+  }
+
+  @Test
+  void afterId와_함께_markRead를_보내면_새_메시지가_없어도_그_위치까지_읽음_처리된다() {
+    DmMessageResponse sent = aSendsToB("안녕");
+    Long conversationId = sent.conversationId();
+    dmService.getMessages(userB.getId(), conversationId, null, null, 30, false);
+
+    DmConversationDetailResponse marked =
+        dmService.getMessages(userB.getId(), conversationId, sent.messageId(), null, 30, true);
+    assertThat(marked.messages()).isEmpty();
+
+    assertThat(dmService.getUnreadCount(userB.getId())).isZero();
+    DmConversationDetailResponse aView =
+        dmService.getMessages(userA.getId(), conversationId, null, null, 30);
+    assertThat(aView.partnerLastReadId()).isEqualTo(sent.messageId());
+  }
+
+  @Test
+  void 존재하지_않는_큰_afterId를_보내도_실제_마지막_메시지까지만_읽음_처리된다() {
+    DmMessageResponse first = aSendsToB("하나");
+    Long conversationId = first.conversationId();
+
+    dmService.getMessages(userB.getId(), conversationId, 999_999_999L, null, 30, true);
+
+    DmConversationDetailResponse aView =
+        dmService.getMessages(userA.getId(), conversationId, null, null, 30);
+    assertThat(aView.partnerLastReadId()).isEqualTo(first.messageId());
+
+    DmMessageResponse second = aSendsToB("둘");   // 이후 메시지는 여전히 안 읽은 상태여야 한다
+    assertThat(dmService.getUnreadCount(userB.getId())).isEqualTo(1);
+    assertThat(second.messageId()).isGreaterThan(first.messageId());
+  }
+
 }
