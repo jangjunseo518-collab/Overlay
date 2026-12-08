@@ -1,6 +1,7 @@
 package com.overlay.overlay.dm.bot;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -12,9 +13,11 @@ import static org.mockito.Mockito.when;
 import com.overlay.overlay.IntegrationTestSupport;
 import com.overlay.overlay.avatar.entity.Avatar;
 import com.overlay.overlay.avatar.repository.AvatarRepository;
+import com.overlay.overlay.dm.entity.DmBotAwayReason;
 import com.overlay.overlay.dm.entity.DmBotState;
 import com.overlay.overlay.dm.entity.DmConversation;
 import com.overlay.overlay.dm.entity.DmMessage;
+
 import com.overlay.overlay.dm.repository.DmBotStateRepository;
 import com.overlay.overlay.dm.repository.DmConversationRepository;
 import com.overlay.overlay.dm.repository.DmMessageRepository;
@@ -26,6 +29,7 @@ import com.overlay.overlay.world.repository.WorldRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
@@ -241,6 +245,84 @@ class DmBotReplyServiceTest extends IntegrationTestSupport {
     assertThat(state.getReplyAttempts()).isZero();
     assertThat(state.getReplyDueAt()).isNull();
     assertThat(state.getWindowReplyCount()).isEqualTo(1);
+  }
+
+  @Test
+  void 세번째_실패_뒤에는_2분에서_3분_동안_ERROR_상태로_잠근다() {
+    humanSays("안녕");
+    reserveReplyAfterFailures(2);
+    when(botPersonaProvider.generate(eq(BOT_ID), anyString()))
+        .thenThrow(new IllegalStateException("Gemini 오류"));
+
+    replyService.processDueReplies();
+
+    DmBotState state = reloadState();
+    assertThat(state.getAwayReason()).isEqualTo(DmBotAwayReason.ERROR);
+    assertThat(state.getAwayUntil()).isAfter(LocalDateTime.now().plusSeconds(110));
+    assertThat(state.getAwayUntil()).isBefore(LocalDateTime.now().plusSeconds(185));
+  }
+
+  @Test
+  void 구간의_마지막_답장은_구간이_끝날_때까지_COOLDOWN_상태로_잠근다() {
+    humanSays("안녕");
+    LocalDateTime windowStart = LocalDateTime.now();
+    reserveReplyInWindow(LocalDateTime.now().minusSeconds(1), windowStart, 3, 2);
+
+    replyService.processDueReplies();
+
+    DmBotState state = reloadState();
+    assertThat(state.getAwayReason()).isEqualTo(DmBotAwayReason.COOLDOWN);
+    assertThat(state.getAwayUntil())
+        .isCloseTo(windowStart.plusMinutes(10), within(1, ChronoUnit.SECONDS));
+  }
+
+  @Test
+  void 일반_답장은_자리_비움_상태를_만들지_않는다() {
+    humanSays("안녕");
+    reserveReply(LocalDateTime.now().minusSeconds(1));
+    when(botPersonaProvider.generate(eq(BOT_ID), anyString())).thenReturn("네");
+
+    replyService.processDueReplies();
+
+    DmBotState state = reloadState();
+    assertThat(state.getAwayUntil()).isNull();
+    assertThat(state.getAwayReason()).isNull();
+  }
+
+  @Test
+  void 자리_비움_중이면_답하지_않고_끝난_뒤로_미룬다() {
+    humanSays("안녕");
+    reserveReply(LocalDateTime.now().minusSeconds(1));
+    LocalDateTime until = LocalDateTime.now().plusMinutes(5);
+    DmBotState state = botStateRepository.findById(conversation.getId()).orElseThrow();
+    state.startAway(until, DmBotAwayReason.LIMIT);
+    em.flush();
+
+    replyService.processDueReplies();
+
+    verify(botPersonaProvider, never()).generate(any(), anyString());
+    assertThat(latestMessages()).hasSize(1);
+    DmBotState after = reloadState();
+    assertThat(after.getReplyDueAt()).isAfter(until);
+    assertThat(after.getReplyDueAt()).isBefore(until.plusSeconds(31));
+    assertThat(after.getAwayReason()).isEqualTo(DmBotAwayReason.LIMIT);   // 아직 유지
+  }
+
+  @Test
+  void 자리_비움이_끝났으면_상태를_지우고_답한다() {
+    humanSays("안녕");
+    reserveReply(LocalDateTime.now().minusSeconds(1));
+    DmBotState state = botStateRepository.findById(conversation.getId()).orElseThrow();
+    state.startAway(LocalDateTime.now().minusSeconds(5), DmBotAwayReason.ERROR);
+    em.flush();
+    when(botPersonaProvider.generate(eq(BOT_ID), anyString())).thenReturn("다녀왔어요");
+
+    replyService.processDueReplies();
+
+    assertThat(latestMessages().get(0).getContent()).isEqualTo("다녀왔어요");
+    DmBotState after = reloadState();
+    assertThat(after.getAwayUntil()).isNull();
+    assertThat(after.getAwayReason()).isNull();
   }
 
   @Test
