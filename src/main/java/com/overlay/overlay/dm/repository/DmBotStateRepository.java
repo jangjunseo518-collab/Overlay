@@ -26,4 +26,26 @@ public interface DmBotStateRepository extends JpaRepository<DmBotState, Long> {
   int claimDueReply(@Param("conversationId") Long conversationId,
       @Param("now") LocalDateTime now);
 
+  // 방의 봇 상태가 없으면 만든다
+  @Modifying(flushAutomatically = true)
+  @Query(value = """
+      INSERT INTO dm_bot_states
+        (conversation_id, bot_avatar_id, window_reply_count, window_limit, updated_at)
+      VALUES (:conversationId, :botAvatarId, 0, 0, :now)
+      ON CONFLICT (conversation_id) DO NOTHING
+      """, nativeQuery = true)
+  int insertIfAbsent(@Param("conversationId") Long conversationId,
+      @Param("botAvatarId") Long botAvatarId,
+      @Param("now") LocalDateTime now);
+
+  // 대기 중인 예약이 없을 때만 예약한다 (이미 있으면 0을 돌려준다)
+  @Modifying(flushAutomatically = true)
+  @Query("""
+      UPDATE DmBotState s SET s.replyDueAt = :dueAt, s.updatedAt = :now
+      WHERE s.conversationId = :conversationId AND s.replyDueAt IS NULL
+      """)
+  int scheduleIfNone(@Param("conversationId") Long conversationId,
+      @Param("dueAt") LocalDateTime dueAt,
+      @Param("now") LocalDateTime now);
+
 }
