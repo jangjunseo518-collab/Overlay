@@ -128,9 +128,9 @@ class DmBotStateRepositoryTest extends IntegrationTestSupport {
     em.flush();
     em.clear();
 
-    em.createNativeQuery("DELETE FROM dm_conversations WHERE id = :id")
-        .setParameter("id", conv.getId())
-        .executeUpdate();
+    conversationRepository.deleteById(conv.getId());
+    em.flush();
+    em.clear();
     em.clear();
 
     assertThat(botStateRepository.findById(conv.getId())).isEmpty();
