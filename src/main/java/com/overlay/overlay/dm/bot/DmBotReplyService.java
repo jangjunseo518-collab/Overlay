@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -27,6 +28,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 @RequiredArgsConstructor
 public class DmBotReplyService {
 
+  static final int WINDOW_MINUTES = 10;
+  static final int MIN_WINDOW_LIMIT = 10;
+  static final int MAX_WINDOW_LIMIT = 20;
+  static final int COOLDOWN_JITTER_MIN_SECONDS = 5;
+  static final int COOLDOWN_JITTER_MAX_SECONDS = 30;
+
   private static final int BATCH_SIZE = 5;
   private static final int HISTORY_SIZE = 20;
   private static final int MAX_REPLY_LENGTH = 1000;
@@ -39,6 +46,10 @@ public class DmBotReplyService {
   private final AvatarRepository avatarRepository;
   private final BotPersonaProvider botPersonaProvider;
   private final TransactionTemplate tx;
+
+  // prompt가 null이고 away가 true면 Gemini 없이 자리 비움 메시지를 보낸다
+  private record Prepared(String prompt, boolean away) {
+  }
 
   // 답장 시각이 된 방들을 처리한다 (스케줄러가 몇 초마다 호출)
   public void processDueReplies() {
@@ -66,22 +77,25 @@ public class DmBotReplyService {
   }
 
   private void reply(Long conversationId, Long botId) {
-    // 1) 짧은 트랜잭션: 읽음 처리와 프롬프트 준비
-    String prompt = tx.execute(s -> prepare(conversationId, botId));
-    if (prompt == null) {
-      return;   // 답할 메시지가 없거나 방이 없어졌다
+    // 1) 짧은 트랜잭션: 구간 확인, 읽음 처리, 프롬프트 준비
+    Prepared prepared = tx.execute(s -> prepare(conversationId, botId));
+    if (prepared == null) {
+      return;   // 답할 메시지가 없거나, 방이 없어졌거나, 쿨다운 중이다
     }
 
-    // 2) 트랜잭션 밖: Gemini 호출
-    String text = clean(botPersonaProvider.generate(botId, prompt));
+    // 2) 트랜잭션 밖: Gemini 호출 (구간의 마지막 답장은 호출 없이 템플릿)
+    String text = prepared.away()
+        ? DmBotAwayMessages.random()
+        : clean(botPersonaProvider.generate(botId, prepared.prompt()));
 
     // 3) 짧은 트랜잭션: 답장 저장
     tx.executeWithoutResult(s -> saveReply(conversationId, botId, text));
   }
 
-  private String prepare(Long conversationId, Long botId) {
+  private Prepared prepare(Long conversationId, Long botId) {
     DmConversation conversation = conversationRepository.findById(conversationId).orElse(null);
-    if (conversation == null || conversation.isPartnerLeft(botId)) {
+    DmBotState state = botStateRepository.findById(conversationId).orElse(null);
+    if (conversation == null || state == null || conversation.isPartnerLeft(botId)) {
       return null;   // 방이 없거나 상대가 나갔다
     }
     Long humanId = conversation.partnerOf(botId);
@@ -106,16 +120,33 @@ public class DmBotReplyService {
       return null;   // 이미 답했다
     }
 
+    // 10분 구간: 없거나 끝났으면 새로 시작하고, 한도를 다 썼으면 구간이 끝날 때까지 쉰다
+    LocalDateTime now = LocalDateTime.now();
+    if (!state.isWindowOpen(now, WINDOW_MINUTES)) {
+      state.startWindow(now, randomWindowLimit());
+    }
+    if (state.isWindowFull()) {
+      state.rescheduleReply(state.windowEndsAt(WINDOW_MINUTES).plusSeconds(randomCooldownJitter()));
+      log.info("[DM봇] 구간 한도 도달, 쿨다운: conversationId={}, 다음 시도={}",
+          conversationId, state.getReplyDueAt());
+      return null;
+    }
+
     // 봇이 메시지를 읽었다고 표시 (사용자 화면에 "읽음"이 뜬다)
     conversation.markRead(botId, lastHumanMessageId);
+
+    if (state.isNextReplyTheLast()) {
+      return new Prepared(null, true);
+    }
 
     String partnerName = avatarRepository.findById(humanId)
         .map(Avatar::getName)
         .orElse(UNKNOWN_PARTNER_NAME);
 
-    return DmBotPromptBuilder.build(
+    String prompt = DmBotPromptBuilder.build(
         BotPersonaTexts.getCharacterDescription(botId),
         partnerName, botId, history, lastBotMessageId);
+    return new Prepared(prompt, false);
   }
 
   private void saveReply(Long conversationId, Long botId, String text) {
@@ -126,6 +157,7 @@ public class DmBotReplyService {
 
     DmMessage message = messageRepository.save(DmMessage.create(conversationId, botId, text));
     conversation.onMessageSent(botId, message.getId(), message.getCreatedAt());
+    botStateRepository.findById(conversationId).ifPresent(DmBotState::recordReply);
 
     log.info("[DM봇] 답장 전송: conversationId={}, botAvatarId={}", conversationId, botId);
   }
@@ -139,7 +171,16 @@ public class DmBotReplyService {
     return text.length() > MAX_REPLY_LENGTH ? text.substring(0, MAX_REPLY_LENGTH) : text;
   }
 
-  // 임시 처리: 실패하면 잠시 뒤 다시 시도한다 (횟수 제한과 템플릿은 B-4에서 붙인다)
+  private static int randomWindowLimit() {
+    return ThreadLocalRandom.current().nextInt(MIN_WINDOW_LIMIT, MAX_WINDOW_LIMIT + 1);
+  }
+
+  private static int randomCooldownJitter() {
+    return ThreadLocalRandom.current()
+        .nextInt(COOLDOWN_JITTER_MIN_SECONDS, COOLDOWN_JITTER_MAX_SECONDS + 1);
+  }
+
+  // 임시 처리: 실패하면 잠시 뒤 다시 시도한다 (횟수 제한과 템플릿은 B-4b에서 붙인다)
   private void retryLater(Long conversationId) {
     tx.executeWithoutResult(s -> botStateRepository.findById(conversationId)
         .ifPresent(state -> state.rescheduleReply(

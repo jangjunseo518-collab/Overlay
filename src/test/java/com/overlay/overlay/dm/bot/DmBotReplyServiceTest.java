@@ -205,4 +205,83 @@ class DmBotReplyServiceTest extends IntegrationTestSupport {
     assertThat(reply.getSenderAvatarId()).isEqualTo(BOT_ID);
     assertThat(reply.getContent()).hasSize(1000);
   }
+
+  @Test
+  void 첫_답장에서_구간이_시작되고_한도는_10에서_20_사이다() {
+    humanSays("안녕");
+    reserveReply(LocalDateTime.now().minusSeconds(1));
+    when(botPersonaProvider.generate(eq(BOT_ID), anyString())).thenReturn("네");
+
+    replyService.processDueReplies();
+
+    DmBotState state = reloadState();
+    assertThat(state.getWindowStartedAt()).isNotNull();
+    assertThat(state.getWindowLimit()).isBetween(10, 20);
+    assertThat(state.getWindowReplyCount()).isEqualTo(1);
+  }
+
+  @Test
+  void 구간의_마지막_답장은_Gemini_없이_자리_비움_메시지다() {
+    humanSays("안녕");
+    reserveReplyInWindow(LocalDateTime.now().minusSeconds(1), LocalDateTime.now(), 3, 2);
+
+    replyService.processDueReplies();
+
+    verify(botPersonaProvider, never()).generate(any(), anyString());
+    DmMessage reply = latestMessages().get(0);
+    assertThat(reply.getSenderAvatarId()).isEqualTo(BOT_ID);
+    assertThat(DmBotAwayMessages.ALL).contains(reply.getContent());
+    assertThat(reloadState().getWindowReplyCount()).isEqualTo(3);
+  }
+
+  @Test
+  void 한도를_다_쓰면_답하지_않고_구간이_끝난_뒤로_미룬다() {
+    humanSays("안녕");
+    LocalDateTime windowStart = LocalDateTime.now();
+    reserveReplyInWindow(LocalDateTime.now().minusSeconds(1), windowStart, 2, 2);
+
+    replyService.processDueReplies();
+
+    verify(botPersonaProvider, never()).generate(any(), anyString());
+    assertThat(latestMessages()).hasSize(1);   // 답장 없음
+    DmBotState state = reloadState();
+    assertThat(state.getReplyDueAt()).isAfter(windowStart.plusMinutes(10));
+    assertThat(state.getReplyDueAt()).isBefore(windowStart.plusMinutes(10).plusSeconds(31));
+  }
+
+  @Test
+  void 구간이_끝났으면_새_구간에서_다시_Gemini로_답한다() {
+    humanSays("안녕");
+    reserveReplyInWindow(LocalDateTime.now().minusSeconds(1),
+        LocalDateTime.now().minusMinutes(11), 2, 2);
+    when(botPersonaProvider.generate(eq(BOT_ID), anyString())).thenReturn("다시 왔어요");
+
+    replyService.processDueReplies();
+
+    DmMessage reply = latestMessages().get(0);
+    assertThat(reply.getContent()).isEqualTo("다시 왔어요");
+    DmBotState state = reloadState();
+    assertThat(state.getWindowStartedAt()).isAfter(LocalDateTime.now().minusMinutes(1));
+    assertThat(state.getWindowReplyCount()).isEqualTo(1);
+    assertThat(state.getWindowLimit()).isBetween(10, 20);
+  }
+
+  // 구간 상태를 미리 정해 두고 예약한다 (startedAt부터 시작한 구간에서 이미 count번 답장한 상태)
+  private void reserveReplyInWindow(LocalDateTime dueAt, LocalDateTime startedAt,
+      int limit, int count) {
+    DmBotState state = DmBotState.create(conversation.getId(), BOT_ID);
+    state.scheduleReply(dueAt);
+    state.startWindow(startedAt, limit);
+    for (int i = 0; i < count; i++) {
+      state.recordReply();
+    }
+    botStateRepository.save(state);
+    em.flush();
+  }
+
+  private DmBotState reloadState() {
+    em.flush();
+    em.clear();
+    return botStateRepository.findById(conversation.getId()).orElseThrow();
+  }
 }
