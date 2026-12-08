@@ -236,7 +236,7 @@ class DmBotReplyServiceTest extends IntegrationTestSupport {
     List<DmMessage> messages = latestMessages();
     assertThat(messages).hasSize(2);
     assertThat(messages.get(0).getSenderAvatarId()).isEqualTo(BOT_ID);
-    assertThat(DmBotAwayMessages.ALL).contains(messages.get(0).getContent());
+    assertThat(DmBotAwayMessages.forBot(BOT_ID)).contains(messages.get(0).getContent());
     DmBotState state = reloadState();
     assertThat(state.getReplyAttempts()).isZero();
     assertThat(state.getReplyDueAt()).isNull();
@@ -292,7 +292,7 @@ class DmBotReplyServiceTest extends IntegrationTestSupport {
     verify(botPersonaProvider, never()).generate(any(), anyString());
     DmMessage reply = latestMessages().get(0);
     assertThat(reply.getSenderAvatarId()).isEqualTo(BOT_ID);
-    assertThat(DmBotAwayMessages.ALL).contains(reply.getContent());
+    assertThat(DmBotAwayMessages.forBot(BOT_ID)).contains(reply.getContent());
     assertThat(reloadState().getWindowReplyCount()).isEqualTo(3);
   }
 

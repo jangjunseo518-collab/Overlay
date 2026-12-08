@@ -154,7 +154,7 @@ class DmBotReplyQuotaTest extends IntegrationTestSupport {
     replyService.processDueReplies();
 
     verify(botPersonaProvider, never()).generate(any(), anyString());
-    assertThat(DmBotAwayMessages.ALL).contains(latestMessages().get(0).getContent());
+    assertThat(DmBotAwayMessages.forBot(BOT_ID)).contains(latestMessages().get(0).getContent());
     assertThat(reloadState().getWindowReplyCount()).isEqualTo(1);
   }
 
@@ -168,7 +168,7 @@ class DmBotReplyQuotaTest extends IntegrationTestSupport {
     replyService.processDueReplies();
 
     verify(botPersonaProvider, never()).generate(any(), anyString());
-    assertThat(DmBotAwayMessages.ALL).contains(latestMessages().get(0).getContent());
+    assertThat(DmBotAwayMessages.forBot(BOT_ID)).contains(latestMessages().get(0).getContent());
   }
 
   @Test
@@ -179,6 +179,6 @@ class DmBotReplyQuotaTest extends IntegrationTestSupport {
     replyService.processDueReplies();
 
     verify(quotaService, never()).tryAcquire(anyLong(), anyLong());
-    assertThat(DmBotAwayMessages.ALL).contains(latestMessages().get(0).getContent());
+    assertThat(DmBotAwayMessages.forBot(BOT_ID)).contains(latestMessages().get(0).getContent());
   }
 }

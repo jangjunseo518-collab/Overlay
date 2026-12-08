@@ -91,7 +91,7 @@ public class DmBotReplyService {
     // 2) 트랜잭션 밖: 한도를 확인하고 Gemini 호출 (구간의 마지막 답장은 호출 없이 템플릿)
     String text;
     if (prepared.away()) {
-      text = DmBotAwayMessages.random();
+      text = DmBotAwayMessages.random(botId);
     } else {
       DmBotQuotaService.Result quota = quotaService.tryAcquire(botId, prepared.userId());
       if (quota == DmBotQuotaService.Result.MINUTE_LIMIT) {
@@ -100,7 +100,7 @@ public class DmBotReplyService {
       }
       text = quota == DmBotQuotaService.Result.OK
           ? clean(botPersonaProvider.generate(botId, prepared.prompt()))
-          : DmBotAwayMessages.random();   // 일일 한도를 다 썼으면 템플릿으로 대체
+          : DmBotAwayMessages.random(botId);   // 일일 한도를 다 썼으면 템플릿으로 대체
     }
 
     // 3) 짧은 트랜잭션: 답장 저장
@@ -219,7 +219,7 @@ public class DmBotReplyService {
         if (attempts >= MAX_ATTEMPTS) {
           log.warn("[DM봇] 재시도 {}회 모두 실패, 자리 비움 메시지로 대체: conversationId={}",
               attempts, conversationId);
-          saveReply(conversationId, botId, DmBotAwayMessages.random());   // 저장하면 실패 횟수도 초기화된다
+          saveReply(conversationId, botId, DmBotAwayMessages.random(botId));   // 저장하면 실패 횟수도 초기화된다
         } else {
           state.rescheduleReply(
               LocalDateTime.now().plusSeconds(RETRY_DELAY_SECONDS[attempts - 1]));
