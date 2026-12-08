@@ -67,4 +67,8 @@ public interface DmMessageRepository extends JpaRepository<DmMessage, Long> {
   Optional<DmMessage> findTopByConversationIdAndSenderAvatarIdOrderByIdDesc(
       Long conversationId, Long senderAvatarId);
 
+  // 특정 메시지 이후에 특정 캐릭터가 보낸 메시지 수
+  long countByConversationIdAndSenderAvatarIdAndIdGreaterThan(
+      Long conversationId, Long senderAvatarId, Long afterId);
+
 }
