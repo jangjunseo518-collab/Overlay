@@ -6,8 +6,10 @@ import com.overlay.overlay.dm.bot.DmBotReservationService;
 import com.overlay.overlay.dm.dto.response.DmConversationResponse;
 import com.overlay.overlay.dm.dto.response.DmMessageResponse;
 import com.overlay.overlay.dm.dto.response.DmConversationDetailResponse;
+import com.overlay.overlay.dm.entity.DmBotState;
 import com.overlay.overlay.dm.entity.DmConversation;
 import com.overlay.overlay.dm.entity.DmMessage;
+import com.overlay.overlay.dm.repository.DmBotStateRepository;
 import com.overlay.overlay.dm.repository.DmConversationRepository;
 import com.overlay.overlay.dm.repository.DmMessageRepository;
 import com.overlay.overlay.dm.service.DmService;
@@ -42,6 +44,7 @@ public class BasicDmServiceImpl implements DmService {
   private final DmConversationRepository conversationRepository;
   private final DmMessageRepository messageRepository;
   private final DmBotReservationService botReservationService;
+  private final DmBotStateRepository botStateRepository;
 
   private static final int PREVIEW_LENGTH = 100;
   private static final int MAX_PAGE_SIZE = 100;
@@ -192,6 +195,13 @@ public class BasicDmServiceImpl implements DmService {
         .map(m -> toMessageResponse(m, meId))
         .toList();
 
+    // 봇 방이면 봇이 자리를 비운 상태인지 (프론트가 입력을 잠그는 데 쓴다)
+    LocalDateTime now = LocalDateTime.now();
+    DmBotState botState = botStateRepository.findById(conversationId).orElse(null);
+    long awaySeconds = botState == null ? 0L : botState.awayRemainingSeconds(now);
+    String awayReason = awaySeconds > 0 && botState.getAwayReason() != null
+        ? botState.getAwayReason().name() : null;
+
     return new DmConversationDetailResponse(
         conversation.getId(),
         partner == null ? null : partner.getId(),
@@ -200,7 +210,9 @@ public class BasicDmServiceImpl implements DmService {
         conversation.isPartnerLeft(meId),
         conversation.partnerLastReadId(meId),
         hasMoreOlder,
-        items
+        items,
+        awaySeconds,
+        awayReason
     );
   }
 

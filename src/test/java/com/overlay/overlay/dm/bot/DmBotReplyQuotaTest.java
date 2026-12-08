@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import com.overlay.overlay.IntegrationTestSupport;
 import com.overlay.overlay.avatar.entity.Avatar;
 import com.overlay.overlay.avatar.repository.AvatarRepository;
+import com.overlay.overlay.dm.entity.DmBotAwayReason;
 import com.overlay.overlay.dm.entity.DmBotState;
 import com.overlay.overlay.dm.entity.DmConversation;
 import com.overlay.overlay.dm.entity.DmMessage;
@@ -154,8 +155,24 @@ class DmBotReplyQuotaTest extends IntegrationTestSupport {
     replyService.processDueReplies();
 
     verify(botPersonaProvider, never()).generate(any(), anyString());
-    assertThat(DmBotAwayMessages.forBot(BOT_ID)).contains(latestMessages().get(0).getContent());
+    String text = latestMessages().get(0).getContent();
+    assertThat(text).doesNotContain("{시각}").containsPattern("(오전|오후) \\d+시");
     assertThat(reloadState().getWindowReplyCount()).isEqualTo(1);
+  }
+
+  @Test
+  void 일일_한도면_한도가_풀리는_시각까지_LIMIT_상태로_잠근다() {
+    humanSays("안녕");
+    reserveReply(LocalDateTime.now(), 15, 0);
+    when(quotaService.tryAcquire(anyLong(), anyLong()))
+        .thenReturn(DmBotQuotaService.Result.KEY_LIMIT);
+
+    replyService.processDueReplies();
+
+    DmBotState state = reloadState();
+    assertThat(state.getAwayReason()).isEqualTo(DmBotAwayReason.LIMIT);
+    assertThat(state.getAwayUntil()).isAfter(LocalDateTime.now());
+    assertThat(state.getAwayUntil()).isBefore(LocalDateTime.now().plusHours(25));
   }
 
   @Test
@@ -168,7 +185,8 @@ class DmBotReplyQuotaTest extends IntegrationTestSupport {
     replyService.processDueReplies();
 
     verify(botPersonaProvider, never()).generate(any(), anyString());
-    assertThat(DmBotAwayMessages.forBot(BOT_ID)).contains(latestMessages().get(0).getContent());
+    assertThat(latestMessages().get(0).getContent()).doesNotContain("{시각}");
+    assertThat(reloadState().getAwayReason()).isEqualTo(DmBotAwayReason.LIMIT);
   }
 
   @Test

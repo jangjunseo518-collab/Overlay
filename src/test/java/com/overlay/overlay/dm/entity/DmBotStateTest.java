@@ -99,4 +99,40 @@ class DmBotStateTest {
 
     assertThat(s.getReplyAttempts()).isZero();
   }
+
+  @Test
+  void 자리_비움은_끝나는_시각까지만_유효하다() {
+    DmBotState s = newState();
+    assertThat(s.isAway(NOW)).isFalse();
+
+    s.startAway(NOW.plusMinutes(5), DmBotAwayReason.COOLDOWN);
+
+    assertThat(s.isAway(NOW)).isTrue();
+    assertThat(s.isAway(NOW.plusMinutes(5))).isFalse();   // 끝나는 순간부터 풀린다
+    assertThat(s.getAwayReason()).isEqualTo(DmBotAwayReason.COOLDOWN);
+  }
+
+  @Test
+  void 남은_초는_올림하고_자리_비움이_아니면_0이다() {
+    DmBotState s = newState();
+    assertThat(s.awayRemainingSeconds(NOW)).isZero();
+
+    s.startAway(NOW.plusSeconds(90).plusNanos(1_000_000), DmBotAwayReason.ERROR);
+
+    assertThat(s.awayRemainingSeconds(NOW)).isEqualTo(91);
+    assertThat(s.awayRemainingSeconds(NOW.plusMinutes(10))).isZero();
+  }
+
+  @Test
+  void 자리_비움을_지우면_시각과_이유가_모두_비워진다() {
+    DmBotState s = newState();
+    s.startAway(NOW.plusHours(1), DmBotAwayReason.LIMIT);
+
+    s.clearAway();
+
+    assertThat(s.getAwayUntil()).isNull();
+    assertThat(s.getAwayReason()).isNull();
+    assertThat(s.isAway(NOW)).isFalse();
+  }
+
 }

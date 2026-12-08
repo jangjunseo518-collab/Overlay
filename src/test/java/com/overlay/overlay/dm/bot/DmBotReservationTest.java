@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.overlay.overlay.IntegrationTestSupport;
 import com.overlay.overlay.avatar.entity.Avatar;
 import com.overlay.overlay.avatar.repository.AvatarRepository;
+import com.overlay.overlay.dm.entity.DmBotAwayReason;
 import com.overlay.overlay.dm.entity.DmBotState;
 import com.overlay.overlay.dm.entity.DmMessage;
 import com.overlay.overlay.dm.repository.DmBotStateRepository;
@@ -157,6 +158,47 @@ class DmBotReservationTest extends IntegrationTestSupport {
     Long again = sendToBot("다시 왔어요");
 
     assertThat(again).isEqualTo(conversationId);
+  }
+
+  @Test
+  void 대화_조회에_봇의_자리_비움_남은_시간과_이유가_담긴다() {
+    Long conversationId = sendToBot("안녕");
+    botStateRepository.findById(conversationId).orElseThrow()
+        .startAway(LocalDateTime.now().plusMinutes(5), DmBotAwayReason.COOLDOWN);
+    em.flush();
+    em.clear();
+
+    var detail = dmService.getMessages(user.getId(), conversationId, null, null, 30);
+
+    assertThat(detail.botAwaySeconds()).isBetween(295L, 300L);
+    assertThat(detail.botAwayReason()).isEqualTo("COOLDOWN");
+  }
+
+  @Test
+  void 자리_비움이_아니거나_이미_끝났으면_0과_null이다() {
+    Long conversationId = sendToBot("안녕");
+    var normal = dmService.getMessages(user.getId(), conversationId, null, null, 30);
+    assertThat(normal.botAwaySeconds()).isZero();
+    assertThat(normal.botAwayReason()).isNull();
+
+    botStateRepository.findById(conversationId).orElseThrow()
+        .startAway(LocalDateTime.now().minusSeconds(1), DmBotAwayReason.ERROR);
+    em.flush();
+    em.clear();
+    var expired = dmService.getMessages(user.getId(), conversationId, null, null, 30);
+    assertThat(expired.botAwaySeconds()).isZero();
+    assertThat(expired.botAwayReason()).isNull();
+  }
+
+  @Test
+  void 사람과의_대화는_자리_비움이_없다() {
+    Long conversationId = dmService.sendToAvatar(user.getId(), otherHuman.getId(), "안녕")
+        .conversationId();
+
+    var detail = dmService.getMessages(user.getId(), conversationId, null, null, 30);
+
+    assertThat(detail.botAwaySeconds()).isZero();
+    assertThat(detail.botAwayReason()).isNull();
   }
 
 }

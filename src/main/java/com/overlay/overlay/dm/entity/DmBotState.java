@@ -2,8 +2,11 @@ package com.overlay.overlay.dm.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -37,6 +40,13 @@ public class DmBotState {
 
   @Column(name = "window_limit", nullable = false)
   private int windowLimit;
+
+  @Column(name = "away_until")
+  private LocalDateTime awayUntil;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "away_reason", length = 20)
+  private DmBotAwayReason awayReason;
 
   @Column(name = "updated_at", nullable = false)
   private LocalDateTime updatedAt;
@@ -117,4 +127,31 @@ public class DmBotState {
   private void touch() {
     updatedAt = LocalDateTime.now();
   }
+
+  // 봇이 자리를 비운 상태로 만든다 (until까지 사용자 입력을 잠근다)
+  public void startAway(LocalDateTime until, DmBotAwayReason reason) {
+    awayUntil = until;
+    awayReason = reason;
+    touch();
+  }
+
+  public void clearAway() {
+    awayUntil = null;
+    awayReason = null;
+    touch();
+  }
+
+  public boolean isAway(LocalDateTime now) {
+    return awayUntil != null && awayUntil.isAfter(now);
+  }
+
+  // 자리 비움이 끝날 때까지 남은 초 (올림). 자리를 비운 상태가 아니면 0
+  public long awayRemainingSeconds(LocalDateTime now) {
+    if (!isAway(now)) {
+      return 0L;
+    }
+    long millis = Duration.between(now, awayUntil).toMillis();
+    return (millis + 999) / 1000;
+  }
+
 }

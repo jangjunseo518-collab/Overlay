@@ -2,6 +2,7 @@ package com.overlay.overlay.dm.bot;
 
 import com.overlay.overlay.avatar.entity.Avatar;
 import com.overlay.overlay.avatar.repository.AvatarRepository;
+import com.overlay.overlay.dm.entity.DmBotAwayReason;
 import com.overlay.overlay.dm.entity.DmBotState;
 import com.overlay.overlay.dm.entity.DmConversation;
 import com.overlay.overlay.dm.entity.DmMessage;
@@ -11,7 +12,9 @@ import com.overlay.overlay.dm.repository.DmMessageRepository;
 import com.overlay.overlay.global.ai.BotPersonaProvider;
 import com.overlay.overlay.global.ai.BotPersonaTexts;
 import com.overlay.overlay.global.ai.BotWorldLore;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -37,6 +40,8 @@ public class DmBotReplyService {
   static final int DEFER_MIN_SECONDS = 10;
   static final int DEFER_MAX_SECONDS = 25;
 
+  static final int ERROR_AWAY_MIN_SECONDS = 120;   // 연속 실패 뒤 자리 비움 (2~3분)
+  static final int ERROR_AWAY_MAX_SECONDS = 180;
   private static final int BATCH_SIZE = 5;
   private static final int HISTORY_SIZE = 20;
   private static final int MAX_REPLY_LENGTH = 1000;
@@ -52,8 +57,13 @@ public class DmBotReplyService {
   private final DmBotQuotaService quotaService;
   private final TransactionTemplate tx;
 
-  // away가 true면 Gemini 없이 자리 비움 메시지를 보낸다. userId는 상대 계정(한도 계산용)
-  private record Prepared(String prompt, boolean away, Long userId) {
+  // away가 true면 Gemini 없이 자리 비움 메시지를 보낸다. userId는 상대 계정(한도 계산용).
+  // awayPlan은 그 메시지를 보낸 뒤 입력을 잠글 시각과 이유 (구간이 이미 끝났으면 null)
+  private record Prepared(String prompt, boolean away, Long userId, AwayPlan awayPlan) {
+  }
+
+  // 자리 비움 메시지를 보낼 때 함께 기록하는 "언제까지, 왜"
+  private record AwayPlan(LocalDateTime until, DmBotAwayReason reason) {
   }
 
   // 답장 시각이 된 방들을 처리한다 (스케줄러가 몇 초마다 호출)
@@ -90,21 +100,29 @@ public class DmBotReplyService {
 
     // 2) 트랜잭션 밖: 한도를 확인하고 Gemini 호출 (구간의 마지막 답장은 호출 없이 템플릿)
     String text;
+    AwayPlan awayPlan;
     if (prepared.away()) {
       text = DmBotAwayMessages.random(botId);
+      awayPlan = prepared.awayPlan();
     } else {
       DmBotQuotaService.Result quota = quotaService.tryAcquire(botId, prepared.userId());
       if (quota == DmBotQuotaService.Result.MINUTE_LIMIT) {
         deferReply(conversationId);   // 잠시 뒤에 다시 시도한다 (답장으로 세지 않는다)
         return;
       }
-      text = quota == DmBotQuotaService.Result.OK
-          ? clean(botPersonaProvider.generate(botId, prepared.prompt()))
-          : DmBotAwayMessages.random(botId);   // 일일 한도를 다 썼으면 템플릿으로 대체
+      if (quota == DmBotQuotaService.Result.OK) {
+        text = clean(botPersonaProvider.generate(botId, prepared.prompt()));
+        awayPlan = null;
+      } else {
+        // 일일 한도를 다 썼으면 템플릿으로 대체하고, 한도가 풀리는 시각까지 입력을 잠근다
+        ZonedDateTime reset = DmBotResetTime.nextReset(Instant.now());
+        text = DmBotAwayMessages.limitMessage(botId, DmBotResetTime.displayText(reset));
+        awayPlan = new AwayPlan(DmBotResetTime.toServerLocal(reset), DmBotAwayReason.LIMIT);
+      }
     }
 
     // 3) 짧은 트랜잭션: 답장 저장
-    tx.executeWithoutResult(s -> saveReply(conversationId, botId, text));
+    tx.executeWithoutResult(s -> saveReply(conversationId, botId, text, awayPlan));
   }
 
   private Prepared prepare(Long conversationId, Long botId) {
@@ -139,8 +157,19 @@ public class DmBotReplyService {
       return null;   // 이미 답했다
     }
 
-    // 10분 구간: 없거나 끝났으면 새로 시작하고, 한도를 다 썼으면 구간이 끝날 때까지 쉰다
+    // 자리를 비운 상태면(API로 직접 보낸 메시지 등) 끝난 뒤로 미룬다. 끝났으면 상태를 지운다
     LocalDateTime now = LocalDateTime.now();
+    if (state.isAway(now)) {
+      state.rescheduleReply(state.getAwayUntil().plusSeconds(randomCooldownJitter()));
+      log.info("[DM봇] 자리 비움 중, 미룸: conversationId={}, 이유={}, 다음 시도={}",
+          conversationId, state.getAwayReason(), state.getReplyDueAt());
+      return null;
+    }
+    if (state.getAwayUntil() != null) {
+      state.clearAway();
+    }
+
+    // 10분 구간: 없거나 끝났으면 새로 시작하고, 한도를 다 썼으면 구간이 끝날 때까지 쉰다
     if (!state.isWindowOpen(now, WINDOW_MINUTES)) {
       state.startWindow(now, randomWindowLimit());
     }
@@ -156,7 +185,11 @@ public class DmBotReplyService {
 
     Long userId = human.getUser().getId();
     if (state.isNextReplyTheLast()) {
-      return new Prepared(null, true, userId);
+      // 구간의 마지막 답장: 구간이 끝날 때까지 입력을 잠근다
+      LocalDateTime windowEnd = state.windowEndsAt(WINDOW_MINUTES);
+      AwayPlan plan = windowEnd != null && windowEnd.isAfter(now)
+          ? new AwayPlan(windowEnd, DmBotAwayReason.COOLDOWN) : null;
+      return new Prepared(null, true, userId, plan);
     }
 
     String prompt = DmBotPromptBuilder.build(
@@ -164,10 +197,11 @@ public class DmBotReplyService {
         BotWorldLore.forDm(botId),
         human.getName() != null ? human.getName() : UNKNOWN_PARTNER_NAME,
         botId, history, lastBotMessageId);
-    return new Prepared(prompt, false, userId);
+    return new Prepared(prompt, false, userId, null);
   }
 
-  private void saveReply(Long conversationId, Long botId, String text) {
+  // awayPlan이 있으면 답장을 저장하면서 자리 비움 상태도 함께 기록한다
+  private void saveReply(Long conversationId, Long botId, String text, AwayPlan awayPlan) {
     DmConversation conversation = conversationRepository.findById(conversationId).orElse(null);
     if (conversation == null || conversation.isPartnerLeft(botId)) {
       return;   // 생성하는 동안 상대가 나갔다
@@ -175,7 +209,12 @@ public class DmBotReplyService {
 
     DmMessage message = messageRepository.save(DmMessage.create(conversationId, botId, text));
     conversation.onMessageSent(botId, message.getId(), message.getCreatedAt());
-    botStateRepository.findById(conversationId).ifPresent(DmBotState::recordReply);
+    botStateRepository.findById(conversationId).ifPresent(state -> {
+      state.recordReply();
+      if (awayPlan != null) {
+        state.startAway(awayPlan.until(), awayPlan.reason());
+      }
+    });
 
     log.info("[DM봇] 답장 전송: conversationId={}, botAvatarId={}", conversationId, botId);
   }
@@ -219,7 +258,12 @@ public class DmBotReplyService {
         if (attempts >= MAX_ATTEMPTS) {
           log.warn("[DM봇] 재시도 {}회 모두 실패, 자리 비움 메시지로 대체: conversationId={}",
               attempts, conversationId);
-          saveReply(conversationId, botId, DmBotAwayMessages.random(botId));   // 저장하면 실패 횟수도 초기화된다
+          int awaySeconds = ThreadLocalRandom.current()
+              .nextInt(ERROR_AWAY_MIN_SECONDS, ERROR_AWAY_MAX_SECONDS + 1);
+          AwayPlan plan = new AwayPlan(
+              LocalDateTime.now().plusSeconds(awaySeconds), DmBotAwayReason.ERROR);
+          // 저장하면 실패 횟수도 초기화된다
+          saveReply(conversationId, botId, DmBotAwayMessages.random(botId), plan);
         } else {
           state.rescheduleReply(
               LocalDateTime.now().plusSeconds(RETRY_DELAY_SECONDS[attempts - 1]));
