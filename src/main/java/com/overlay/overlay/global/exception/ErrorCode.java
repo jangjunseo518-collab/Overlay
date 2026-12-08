@@ -54,6 +54,9 @@ public enum ErrorCode {
   //예상치 못한 예외
   INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생 했습니다."),
 
+  //관리자
+  ADMIN_ONLY(HttpStatus.FORBIDDEN, "관리자만 사용할 수 있습니다."),
+
   //신고
   INVALID_REPORT_TARGET(HttpStatus.BAD_REQUEST, "존재하지 않는 신고 대상입니다."),
 
