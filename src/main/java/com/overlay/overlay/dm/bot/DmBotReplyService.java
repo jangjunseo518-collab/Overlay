@@ -1,0 +1,148 @@
+package com.overlay.overlay.dm.bot;
+
+import com.overlay.overlay.avatar.entity.Avatar;
+import com.overlay.overlay.avatar.repository.AvatarRepository;
+import com.overlay.overlay.dm.entity.DmBotState;
+import com.overlay.overlay.dm.entity.DmConversation;
+import com.overlay.overlay.dm.entity.DmMessage;
+import com.overlay.overlay.dm.repository.DmBotStateRepository;
+import com.overlay.overlay.dm.repository.DmConversationRepository;
+import com.overlay.overlay.dm.repository.DmMessageRepository;
+import com.overlay.overlay.global.ai.BotPersonaProvider;
+import com.overlay.overlay.global.ai.BotPersonaTexts;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+// 답장 시각이 된 봇 DM 방에 답장을 보낸다.
+// Gemini 호출(최대 30초) 동안 DB 트랜잭션을 잡고 있지 않도록 단계별로 트랜잭션을 나눈다.
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class DmBotReplyService {
+
+  private static final int BATCH_SIZE = 5;
+  private static final int HISTORY_SIZE = 20;
+  private static final int MAX_REPLY_LENGTH = 1000;
+  private static final int RETRY_DELAY_SECONDS = 60;
+  private static final String UNKNOWN_PARTNER_NAME = "상대";
+
+  private final DmBotStateRepository botStateRepository;
+  private final DmConversationRepository conversationRepository;
+  private final DmMessageRepository messageRepository;
+  private final AvatarRepository avatarRepository;
+  private final BotPersonaProvider botPersonaProvider;
+  private final TransactionTemplate tx;
+
+  // 답장 시각이 된 방들을 처리한다 (스케줄러가 몇 초마다 호출)
+  public void processDueReplies() {
+    LocalDateTime now = LocalDateTime.now();
+    List<DmBotState> due = botStateRepository
+        .findByReplyDueAtLessThanEqualOrderByReplyDueAtAsc(now, PageRequest.of(0, BATCH_SIZE));
+
+    for (DmBotState state : due) {
+      Long conversationId = state.getConversationId();
+      Long botId = state.getBotAvatarId();
+
+      // 예약을 먼저 가져간다. 이미 다른 곳에서 가져갔으면 건너뛴다
+      Integer claimed = tx.execute(s -> botStateRepository.claimDueReply(conversationId, now));
+      if (claimed == null || claimed == 0) {
+        continue;
+      }
+
+      try {
+        reply(conversationId, botId);
+      } catch (Exception e) {
+        log.error("[DM봇] 답장 실패: conversationId={}, botAvatarId={}", conversationId, botId, e);
+        retryLater(conversationId);
+      }
+    }
+  }
+
+  private void reply(Long conversationId, Long botId) {
+    // 1) 짧은 트랜잭션: 읽음 처리와 프롬프트 준비
+    String prompt = tx.execute(s -> prepare(conversationId, botId));
+    if (prompt == null) {
+      return;   // 답할 메시지가 없거나 방이 없어졌다
+    }
+
+    // 2) 트랜잭션 밖: Gemini 호출
+    String text = clean(botPersonaProvider.generate(botId, prompt));
+
+    // 3) 짧은 트랜잭션: 답장 저장
+    tx.executeWithoutResult(s -> saveReply(conversationId, botId, text));
+  }
+
+  private String prepare(Long conversationId, Long botId) {
+    DmConversation conversation = conversationRepository.findById(conversationId).orElse(null);
+    if (conversation == null || conversation.isPartnerLeft(botId)) {
+      return null;   // 방이 없거나 상대가 나갔다
+    }
+    Long humanId = conversation.partnerOf(botId);
+
+    long lastBotMessageId = messageRepository
+        .findTopByConversationIdAndSenderAvatarIdOrderByIdDesc(conversationId, botId)
+        .map(DmMessage::getId)
+        .orElse(0L);
+
+    // 상대가 볼 수 있는 범위의 최근 대화 (오래된 순)
+    List<DmMessage> history = new ArrayList<>(messageRepository
+        .findByConversationIdAndIdGreaterThanOrderByIdDesc(
+            conversationId, conversation.visibleFromId(humanId), PageRequest.of(0, HISTORY_SIZE)));
+    Collections.reverse(history);
+
+    long lastHumanMessageId = history.stream()
+        .filter(m -> m.getId() > lastBotMessageId)
+        .mapToLong(DmMessage::getId)
+        .max()
+        .orElse(0L);
+    if (lastHumanMessageId == 0L) {
+      return null;   // 이미 답했다
+    }
+
+    // 봇이 메시지를 읽었다고 표시 (사용자 화면에 "읽음"이 뜬다)
+    conversation.markRead(botId, lastHumanMessageId);
+
+    String partnerName = avatarRepository.findById(humanId)
+        .map(Avatar::getName)
+        .orElse(UNKNOWN_PARTNER_NAME);
+
+    return DmBotPromptBuilder.build(
+        BotPersonaTexts.getCharacterDescription(botId),
+        partnerName, botId, history, lastBotMessageId);
+  }
+
+  private void saveReply(Long conversationId, Long botId, String text) {
+    DmConversation conversation = conversationRepository.findById(conversationId).orElse(null);
+    if (conversation == null || conversation.isPartnerLeft(botId)) {
+      return;   // 생성하는 동안 상대가 나갔다
+    }
+
+    DmMessage message = messageRepository.save(DmMessage.create(conversationId, botId, text));
+    conversation.onMessageSent(botId, message.getId(), message.getCreatedAt());
+
+    log.info("[DM봇] 답장 전송: conversationId={}, botAvatarId={}", conversationId, botId);
+  }
+
+  // 생성 결과가 비었으면 실패로 보고, 너무 길면 DB 제한에 맞게 자른다
+  private String clean(String generated) {
+    String text = generated == null ? "" : generated.strip();
+    if (text.isEmpty()) {
+      throw new IllegalStateException("봇 답장이 비어 있습니다.");
+    }
+    return text.length() > MAX_REPLY_LENGTH ? text.substring(0, MAX_REPLY_LENGTH) : text;
+  }
+
+  // 임시 처리: 실패하면 잠시 뒤 다시 시도한다 (횟수 제한과 템플릿은 B-4에서 붙인다)
+  private void retryLater(Long conversationId) {
+    tx.executeWithoutResult(s -> botStateRepository.findById(conversationId)
+        .ifPresent(state -> state.rescheduleReply(
+            LocalDateTime.now().plusSeconds(RETRY_DELAY_SECONDS))));
+  }
+}

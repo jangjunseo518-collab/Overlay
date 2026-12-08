@@ -1,0 +1,208 @@
+package com.overlay.overlay.dm.bot;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.overlay.overlay.IntegrationTestSupport;
+import com.overlay.overlay.avatar.entity.Avatar;
+import com.overlay.overlay.avatar.repository.AvatarRepository;
+import com.overlay.overlay.dm.entity.DmBotState;
+import com.overlay.overlay.dm.entity.DmConversation;
+import com.overlay.overlay.dm.entity.DmMessage;
+import com.overlay.overlay.dm.repository.DmBotStateRepository;
+import com.overlay.overlay.dm.repository.DmConversationRepository;
+import com.overlay.overlay.dm.repository.DmMessageRepository;
+import com.overlay.overlay.global.ai.BotPersonaProvider;
+import com.overlay.overlay.user.entity.User;
+import com.overlay.overlay.user.repository.UserRepository;
+import com.overlay.overlay.world.entity.World;
+import com.overlay.overlay.world.repository.WorldRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.annotation.Transactional;
+
+@Transactional
+class DmBotReplyServiceTest extends IntegrationTestSupport {
+
+  private static final AtomicInteger COUNTER = new AtomicInteger();
+  private static final Long BOT_ID = 1000L;   // 마이그레이션으로 시드된 봇 캐릭터(다온)
+
+  @Autowired DmBotReplyService replyService;
+  @Autowired DmBotStateRepository botStateRepository;
+  @Autowired DmConversationRepository conversationRepository;
+  @Autowired DmMessageRepository messageRepository;
+  @Autowired UserRepository userRepository;
+  @Autowired WorldRepository worldRepository;
+  @Autowired AvatarRepository avatarRepository;
+
+  @PersistenceContext EntityManager em;
+
+  @MockitoBean BotPersonaProvider botPersonaProvider;   // 실제 Gemini 호출을 막는다
+
+  Avatar human;
+  DmConversation conversation;
+
+  @BeforeEach
+  void setUp() {
+    User owner = saveUser();
+    World world = worldRepository.save(World.builder()
+        .name("테스트 세계")
+        .description("테스트용 세계관입니다.")
+        .creator(owner)
+        .build());
+    human = avatarRepository.save(Avatar.builder()
+        .user(saveUser())
+        .world(world)
+        .name("여행자")
+        .bio("소개")
+        .build());
+    conversation = conversationRepository.save(DmConversation.create(BOT_ID, human.getId()));
+  }
+
+  private User saveUser() {
+    int n = COUNTER.incrementAndGet();
+    return userRepository.save(User.builder()
+        .email("r" + n + "@test.com")
+        .password("pw")
+        .nickname("r" + n)
+        .build());
+  }
+
+  private DmMessage humanSays(String content) {
+    DmMessage m = messageRepository.save(
+        DmMessage.create(conversation.getId(), human.getId(), content));
+    conversation.onMessageSent(human.getId(), m.getId(), m.getCreatedAt());
+    return m;
+  }
+
+  private void reserveReply(LocalDateTime dueAt) {
+    DmBotState state = DmBotState.create(conversation.getId(), BOT_ID);
+    state.scheduleReply(dueAt);
+    botStateRepository.save(state);
+    em.flush();
+  }
+
+  private List<DmMessage> latestMessages() {
+    em.flush();
+    em.clear();
+    return messageRepository.findByConversationIdAndIdGreaterThanOrderByIdDesc(
+        conversation.getId(), 0L, PageRequest.of(0, 20));   // 최근 순
+  }
+
+  @Test
+  void 쌓인_메시지에_한_번만_답장하고_읽음_처리한다() {
+    humanSays("안녕");
+    humanSays("오늘 뭐해?");
+    humanSays("답장 줘");
+    reserveReply(LocalDateTime.now().minusSeconds(1));
+    when(botPersonaProvider.generate(eq(BOT_ID), anyString())).thenReturn("안녕하세요, 다온이에요.");
+
+    replyService.processDueReplies();
+
+    List<DmMessage> messages = latestMessages();
+    assertThat(messages).hasSize(4);   // 사용자 3 + 봇 답장 1
+    DmMessage reply = messages.get(0);
+    assertThat(reply.getSenderAvatarId()).isEqualTo(BOT_ID);
+    assertThat(reply.getContent()).isEqualTo("안녕하세요, 다온이에요.");
+    verify(botPersonaProvider, times(1)).generate(eq(BOT_ID), anyString());
+
+    DmConversation c = conversationRepository.findById(conversation.getId()).orElseThrow();
+    assertThat(c.partnerLastReadId(human.getId())).isEqualTo(reply.getId());   // 봇이 읽음 처리
+    assertThat(botStateRepository.findById(conversation.getId()).orElseThrow()
+        .getReplyDueAt()).isNull();   // 예약이 비워졌다
+  }
+
+  @Test
+  void 프롬프트에_쌓인_메시지가_모두_들어간다() {
+    humanSays("안녕");
+    humanSays("오늘 뭐해?");
+    humanSays("답장 줘");
+    reserveReply(LocalDateTime.now().minusSeconds(1));
+    when(botPersonaProvider.generate(eq(BOT_ID), anyString())).thenReturn("네");
+
+    replyService.processDueReplies();
+
+    ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
+    verify(botPersonaProvider).generate(eq(BOT_ID), prompt.capture());
+    assertThat(prompt.getValue()).contains("안녕", "오늘 뭐해?", "답장 줘", "여행자");
+  }
+
+  @Test
+  void 답장_시각이_아직_안_됐으면_아무것도_하지_않는다() {
+    humanSays("안녕");
+    reserveReply(LocalDateTime.now().plusMinutes(1));
+
+    replyService.processDueReplies();
+
+    verify(botPersonaProvider, never()).generate(any(), anyString());
+    assertThat(latestMessages()).hasSize(1);
+  }
+
+  @Test
+  void 이미_답한_뒤라_답할_메시지가_없으면_호출하지_않는다() {
+    humanSays("안녕");
+    messageRepository.save(DmMessage.create(conversation.getId(), BOT_ID, "이미 답했어요"));
+    reserveReply(LocalDateTime.now().minusSeconds(1));
+
+    replyService.processDueReplies();
+
+    verify(botPersonaProvider, never()).generate(any(), anyString());
+    assertThat(latestMessages()).hasSize(2);
+  }
+
+  @Test
+  void 상대가_방을_나갔으면_답하지_않고_예약만_비운다() {
+    DmMessage last = humanSays("안녕");
+    conversation.leave(human.getId(), last.getId());
+    reserveReply(LocalDateTime.now().minusSeconds(1));
+
+    replyService.processDueReplies();
+
+    verify(botPersonaProvider, never()).generate(any(), anyString());
+    assertThat(latestMessages()).hasSize(1);
+    assertThat(botStateRepository.findById(conversation.getId()).orElseThrow()
+        .getReplyDueAt()).isNull();
+  }
+
+  @Test
+  void 생성에_실패하면_답장은_없고_잠시_뒤로_다시_예약된다() {
+    humanSays("안녕");
+    reserveReply(LocalDateTime.now().minusSeconds(1));
+    when(botPersonaProvider.generate(eq(BOT_ID), anyString()))
+        .thenThrow(new IllegalStateException("Gemini 오류"));
+
+    replyService.processDueReplies();
+
+    assertThat(latestMessages()).hasSize(1);   // 답장 없음
+    DmBotState state = botStateRepository.findById(conversation.getId()).orElseThrow();
+    assertThat(state.getReplyDueAt()).isAfter(LocalDateTime.now().plusSeconds(30));
+  }
+
+  @Test
+  void 너무_긴_답장은_1000자로_자른다() {
+    humanSays("안녕");
+    reserveReply(LocalDateTime.now().minusSeconds(1));
+    when(botPersonaProvider.generate(eq(BOT_ID), anyString())).thenReturn("가".repeat(1500));
+
+    replyService.processDueReplies();
+
+    DmMessage reply = latestMessages().get(0);
+    assertThat(reply.getSenderAvatarId()).isEqualTo(BOT_ID);
+    assertThat(reply.getContent()).hasSize(1000);
+  }
+}
