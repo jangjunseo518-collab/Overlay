@@ -129,9 +129,16 @@ public class BasicDmServiceImpl implements DmService {
   }
 
   @Override
-  @Transactional   // 읽음 위치를 갱신하므로 readOnly가 아니다
+  @Transactional
   public DmConversationDetailResponse getMessages(Long userId, Long conversationId,
       Long afterId, Long beforeId, int size) {
+    return getMessages(userId, conversationId, afterId, beforeId, size, true);
+  }
+
+  @Override
+  @Transactional   // 읽음 위치를 갱신하므로 readOnly가 아니다
+  public DmConversationDetailResponse getMessages(Long userId, Long conversationId,
+      Long afterId, Long beforeId, int size, boolean markRead) {
     Avatar me = getActiveAvatar(userId);
     Long meId = me.getId();
     DmConversation conversation = getVisibleConversation(meId, conversationId);
@@ -162,10 +169,18 @@ public class BasicDmServiceImpl implements DmService {
       Collections.reverse(messages);   // 화면에는 오래된 순으로
     }
 
-    // 가져온 메시지까지 읽은 것으로 처리 (더 큰 값일 때만 바뀐다)
-    if (!messages.isEmpty()) {
-      long lastId = messages.stream().mapToLong(DmMessage::getId).max().getAsLong();
-      conversation.markRead(meId, lastId);
+    // 읽음 처리: markRead가 true일 때만. afterId까지는 클라이언트가 이미 본 것으로 본다
+    if (markRead) {
+      long seenUpTo = messages.stream().mapToLong(DmMessage::getId).max().orElse(0L);
+      if (afterId != null) {
+        long latestId = messageRepository
+            .findTopByConversationIdOrderByIdDesc(conversationId)
+            .map(DmMessage::getId).orElse(0L);
+        seenUpTo = Math.max(seenUpTo, Math.min(afterId, latestId));   // 없는 ID까지 읽음 처리되지 않게
+      }
+      if (seenUpTo > 0) {
+        conversation.markRead(meId, seenUpTo);   // 더 큰 값일 때만 바뀐다
+      }
     }
 
     Long partnerId = conversation.partnerOf(meId);
