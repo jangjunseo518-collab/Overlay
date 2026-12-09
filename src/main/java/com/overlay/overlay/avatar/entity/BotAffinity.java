@@ -62,6 +62,12 @@ public class BotAffinity {
     updatedAt = now;
   }
 
+  // 하루 한도에 포함되지 않는 보너스. 점수만 더하고 오늘 받은 점수는 늘리지 않는다
+  public void addBonus(int points, LocalDateTime now) {
+    score += points;
+    updatedAt = now;
+  }
+
   // 봇이 자기 글에서 이 사람을 언급했다고 기록한다 (한동안 다시 언급하지 않기 위해)
   public void markMentioned(LocalDateTime now) {
     this.lastMentionedAt = now;

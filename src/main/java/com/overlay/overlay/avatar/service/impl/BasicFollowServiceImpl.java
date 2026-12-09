@@ -6,6 +6,7 @@ import com.overlay.overlay.avatar.entity.Follow;
 import com.overlay.overlay.avatar.dto.response.FollowResponse;
 import com.overlay.overlay.avatar.repository.AvatarRepository;
 import com.overlay.overlay.avatar.repository.FollowRepository;
+import com.overlay.overlay.avatar.service.AffinityService;
 import com.overlay.overlay.avatar.service.AvatarService;
 import com.overlay.overlay.avatar.service.FollowService;
 import com.overlay.overlay.global.exception.CustomException;
@@ -29,6 +30,7 @@ public class BasicFollowServiceImpl implements FollowService {
   private final AvatarRepository avatarRepository;
   private final UserRepository userRepository;
   private final AvatarService avatarService;
+  private final AffinityService affinityService;
 
   @Override
   @Transactional
@@ -61,7 +63,9 @@ public class BasicFollowServiceImpl implements FollowService {
           .follower(myAvatar)
           .following(targetAvatar)
           .build();
+
       followRepository.save(follow);
+      affinityService.recordFollow(myAvatar.getId(), targetAvatar.getId());
       following = true;
     }
 
