@@ -4,6 +4,7 @@ import static com.overlay.overlay.global.ai.BotWorldLore.*;
 
 import com.overlay.overlay.avatar.entity.Avatar;
 import com.overlay.overlay.avatar.repository.AvatarRepository;
+import com.overlay.overlay.global.ai.BotMentionService.Target;
 import com.overlay.overlay.global.ai.BotWorldLore.BeastRegion;
 import com.overlay.overlay.global.exception.CustomException;
 import com.overlay.overlay.global.exception.ErrorCode;
@@ -11,6 +12,7 @@ import com.overlay.overlay.post.entity.Post;
 import com.overlay.overlay.post.repository.PostRepository;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -57,19 +59,24 @@ public class BotPostService {
 
   private static final double REGION_CREATE_NEW_PROBABILITY = 0.7;
 
+  //=====================
+
   private final AvatarRepository avatarRepository;
   private final PostRepository postRepository;
   private final Map<Long, AiTextGenerator> generatorByAvatarId;
+  private final BotMentionService botMentionService;
   private final Random random = new Random();
 
   public BotPostService(
       AvatarRepository avatarRepository,
       PostRepository postRepository,
-      Map<Long, AiTextGenerator> botGeneratorMap
+      Map<Long, AiTextGenerator> botGeneratorMap,
+      BotMentionService botMentionService
   ) {
     this.avatarRepository = avatarRepository;
     this.postRepository = postRepository;
     this.generatorByAvatarId = botGeneratorMap;
+    this.botMentionService = botMentionService;
   }
 
   @Transactional
@@ -83,6 +90,12 @@ public class BotPostService {
 
     String prompt = buildPrompt(botAvatarId);
 
+    // 호감도가 높은 사람을 가끔 글에서 언급한다
+    Optional<Target> mention = botMentionService.pickTarget(botAvatarId);
+    if (mention.isPresent()) {
+      prompt += AffinityPrompts.mentionSection(mention.get().name(), mention.get().note());
+    }
+
     Avatar avatar = avatarRepository.findById(botAvatarId)
         .orElseThrow(() -> new CustomException(ErrorCode.AVATAR_NOT_FOUND));
 
@@ -94,6 +107,7 @@ public class BotPostService {
         .build();
 
     Post saved = postRepository.save(post);
+    mention.ifPresent(t -> botMentionService.markMentioned(t.avatarId(), botAvatarId));
 
     log.info("[BotPost] 봇 포스트 생성 완료: postId={}, botAvatarId={}", saved.getId(), botAvatarId);
 

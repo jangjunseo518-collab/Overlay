@@ -1,0 +1,1 @@
+ALTER TABLE bot_affinities ADD COLUMN last_mentioned_at TIMESTAMP;
