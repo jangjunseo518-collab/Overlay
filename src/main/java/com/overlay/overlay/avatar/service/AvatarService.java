@@ -1,6 +1,6 @@
 package com.overlay.overlay.avatar.service;
 
-import com.overlay.overlay.avatar.dto.AvatarUpdateRequest;
+import com.overlay.overlay.avatar.dto.request.AvatarUpdateRequest;
 import com.overlay.overlay.avatar.dto.response.AvatarResponse;
 import java.util.List;
 import org.springframework.web.multipart.MultipartFile;

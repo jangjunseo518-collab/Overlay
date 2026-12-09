@@ -2,6 +2,7 @@ package com.overlay.overlay.dm.service.impl;
 
 import com.overlay.overlay.avatar.entity.Avatar;
 import com.overlay.overlay.avatar.repository.AvatarRepository;
+import com.overlay.overlay.avatar.service.AffinityService;
 import com.overlay.overlay.dm.bot.DmBotReservationService;
 import com.overlay.overlay.dm.dto.response.DmConversationResponse;
 import com.overlay.overlay.dm.dto.response.DmMessageResponse;
@@ -45,6 +46,7 @@ public class BasicDmServiceImpl implements DmService {
   private final DmMessageRepository messageRepository;
   private final DmBotReservationService botReservationService;
   private final DmBotStateRepository botStateRepository;
+  private final AffinityService affinityService;
 
   private static final int PREVIEW_LENGTH = 100;
   private static final int MAX_PAGE_SIZE = 100;
@@ -328,6 +330,7 @@ public class BasicDmServiceImpl implements DmService {
         DmMessage.create(conversation.getId(), senderId, text));
     conversation.onMessageSent(senderId, message.getId(), message.getCreatedAt());
     botReservationService.reserveReply(conversation, senderId);
+    affinityService.recordDm(senderId, conversation.partnerOf(senderId));
 
     log.info("[DM] 메시지 전송: conversationId={}, senderAvatarId={}", conversation.getId(), senderId);
     return toMessageResponse(message, senderId);

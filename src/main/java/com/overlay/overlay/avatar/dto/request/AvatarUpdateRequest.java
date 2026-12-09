@@ -1,4 +1,4 @@
-package com.overlay.overlay.avatar.dto;
+package com.overlay.overlay.avatar.dto.request;
 
 import jakarta.validation.constraints.Size;
 

@@ -1,6 +1,6 @@
 package com.overlay.overlay.avatar.service.impl;
 
-import com.overlay.overlay.avatar.dto.AvatarUpdateRequest;
+import com.overlay.overlay.avatar.dto.request.AvatarUpdateRequest;
 import com.overlay.overlay.avatar.entity.Avatar;
 import com.overlay.overlay.avatar.dto.response.AvatarResponse;
 import com.overlay.overlay.avatar.repository.AvatarRepository;

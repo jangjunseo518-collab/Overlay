@@ -1,0 +1,22 @@
+package com.overlay.overlay.avatar.service;
+
+import com.overlay.overlay.avatar.entity.AffinityLevel;
+
+public interface AffinityService {
+
+  // 봇에게 보낸 DM (그날 첫 DM만 점수)
+  void recordDm(Long avatarId, Long botAvatarId);
+
+  // 봇 글에 누른 좋아요 (글당 한 번)
+  void recordLike(Long avatarId, Long botAvatarId, Long postId);
+
+  // 봇 글에 단 댓글 (글당 한 번)
+  void recordComment(Long avatarId, Long botAvatarId, Long postId);
+
+  // 봇 댓글에 단 답글 (글당 한 번)
+  void recordReply(Long avatarId, Long botAvatarId, Long postId);
+
+  int getScore(Long avatarId, Long botAvatarId);
+
+  AffinityLevel getLevel(Long avatarId, Long botAvatarId);
+}

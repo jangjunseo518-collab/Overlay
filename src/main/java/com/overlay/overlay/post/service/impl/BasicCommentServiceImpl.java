@@ -1,6 +1,7 @@
 package com.overlay.overlay.post.service.impl;
 
 import com.overlay.overlay.avatar.entity.Avatar;
+import com.overlay.overlay.avatar.service.AffinityService;
 import com.overlay.overlay.global.exception.CustomException;
 import com.overlay.overlay.global.exception.ErrorCode;
 import com.overlay.overlay.post.dto.response.CommentResponse;
@@ -31,6 +32,7 @@ public class BasicCommentServiceImpl implements CommentService {
   private final PostRepository postRepository;
   private final UserRepository userRepository;
   private final CommentLikeRepository commentLikeRepository;
+  private final AffinityService affinityService;
 
   @Override
   @Transactional
@@ -62,6 +64,13 @@ public class BasicCommentServiceImpl implements CommentService {
         .build();
 
     Comment saved = commentRepository.save(comment);
+
+    // 봇 댓글에 답글을 달면 그 봇에게, 봇 글에 댓글을 달면 글쓴이 봇에게 호감도가 쌓인다
+    if (parentComment != null) {
+      affinityService.recordReply(avatar.getId(), parentComment.getAvatar().getId(), post.getId());
+    } else {
+      affinityService.recordComment(avatar.getId(), post.getAvatar().getId(), post.getId());
+    }
 
     log.info("[Comment] 생성 완료: commentId={}, postId={}", saved.getId(), postId);
 

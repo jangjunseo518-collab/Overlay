@@ -1,14 +1,12 @@
 package com.overlay.overlay.avatar.controller;
 
-import com.overlay.overlay.avatar.dto.AvatarUpdateRequest;
+import com.overlay.overlay.avatar.dto.request.AvatarUpdateRequest;
 import com.overlay.overlay.avatar.dto.response.AvatarResponse;
 import com.overlay.overlay.avatar.service.AvatarService;
 import com.overlay.overlay.global.resolver.CurrentUserId;
 import com.overlay.overlay.post.dto.response.PostResponse;
 import com.overlay.overlay.post.service.PostService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
