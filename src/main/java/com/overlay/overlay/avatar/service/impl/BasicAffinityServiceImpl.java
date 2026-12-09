@@ -1,13 +1,18 @@
 package com.overlay.overlay.avatar.service.impl;
 
+import com.overlay.overlay.avatar.dto.response.AffinityStatusResponse;
 import com.overlay.overlay.avatar.entity.AffinityAction;
 import com.overlay.overlay.avatar.entity.AffinityLevel;
+import com.overlay.overlay.avatar.entity.Avatar;
 import com.overlay.overlay.avatar.entity.BotAffinity;
 import com.overlay.overlay.avatar.entity.BotAffinityLog;
+import com.overlay.overlay.avatar.repository.AvatarRepository;
 import com.overlay.overlay.avatar.repository.BotAffinityLogRepository;
 import com.overlay.overlay.avatar.repository.BotAffinityRepository;
 import com.overlay.overlay.avatar.service.AffinityService;
 import com.overlay.overlay.global.ai.BotPersonaProvider;
+import com.overlay.overlay.global.exception.CustomException;
+import com.overlay.overlay.global.exception.ErrorCode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -27,6 +32,7 @@ public class BasicAffinityServiceImpl implements AffinityService {
   private final BotAffinityRepository affinityRepository;
   private final BotAffinityLogRepository logRepository;
   private final BotPersonaProvider botPersonaProvider;
+  private final AvatarRepository avatarRepository;
 
   @Override
   @Transactional
@@ -65,6 +71,22 @@ public class BasicAffinityServiceImpl implements AffinityService {
   @Transactional(readOnly = true)
   public AffinityLevel getLevel(Long avatarId, Long botAvatarId) {
     return AffinityLevel.of(getScore(avatarId, botAvatarId));
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public AffinityStatusResponse getStatus(Long userId, Long avatarId, Long botAvatarId) {
+    Avatar avatar = avatarRepository.findById(avatarId)
+        .orElseThrow(() -> new CustomException(ErrorCode.AVATAR_NOT_FOUND));
+    if (!avatar.getUser().getId().equals(userId)) {
+      throw new CustomException(ErrorCode.AVATAR_FORBIDDEN);
+    }
+    if (!botPersonaProvider.isBot(botAvatarId)) {
+      throw new CustomException(ErrorCode.AFFINITY_INVALID_TARGET);
+    }
+
+    int score = getScore(avatarId, botAvatarId);
+    return new AffinityStatusResponse(AffinityLevel.of(score), AffinityLevel.progress(score));
   }
 
   private void record(Long avatarId, Long botAvatarId, AffinityAction action, long targetKey) {
