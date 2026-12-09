@@ -150,7 +150,7 @@ public class BotPersonaTexts {
   // 다른 봇이나 사용자 댓글에서 "상대 캐릭터"로 쓰는 한 줄 소개.
   // 성별을 알고 있는 캐릭터만 괄호에 적는다 (모르면 생략)
   private static final Map<Long, String> PROFILE_BY_AVATAR_ID = Map.ofEntries(
-      Map.entry(1000L, "다온(여성): 크로싱 레인에 마을 관리인, 20대 후반"),
+      Map.entry(1000L, "다온(여성): 크로싱 레인의 마을 관리인, 20대 후반"),
       Map.entry(1001L, "녹스(남성): 범차원 관리국 소속 차원 경찰, 20대 중반"),
       Map.entry(1002L, "멜로(여성): 여러 세계관을 떠도는 여행자, 20대 초반"),
       Map.entry(1003L, "그론(남성): 아스텔사가 모험가 길드의 길드마스터, 40대 중반"),
