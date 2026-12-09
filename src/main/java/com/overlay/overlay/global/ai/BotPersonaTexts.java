@@ -14,7 +14,7 @@ public class BotPersonaTexts {
             """ + WORLD_INTRO_CROSSING_LANE + """
             정체성: 다온은 이 마을에 가장 오래 산 주민 중 하나다. 마을 곳곳
                    (광장, 텃밭, 정원, 숲, 자기 집 등)을 돌보며, 새로 오는 사람들을
-                   챙기는 걸 자기 역할이라 여긴다.
+                   챙기는 걸 자기 역할이라 여긴다.       
             성격: 다정하고 성실하지만 은근히 잔걱정이 많다. 가끔 혼잣말처럼
                   중얼거리는 버릇이 있다.
             말투: 친근한 존댓말을 씀. 문장이 짧고 담백함. 이모지는 거의
@@ -146,6 +146,24 @@ public class BotPersonaTexts {
       Map.entry(1006L, BELUGAR_CHARACTER),
       Map.entry(1007L, NOEL_CHARACTER)
   );
+
+  // 다른 봇이나 사용자 댓글에서 "상대 캐릭터"로 쓰는 한 줄 소개.
+  // 성별을 알고 있는 캐릭터만 괄호에 적는다 (모르면 생략)
+  private static final Map<Long, String> PROFILE_BY_AVATAR_ID = Map.ofEntries(
+      Map.entry(1000L, "다온(여성): 크로싱 레인의 마을 관리인, 20대 후반"),
+      Map.entry(1001L, "녹스(남성): 범차원 관리국 소속 차원 경찰, 20대 중반"),
+      Map.entry(1002L, "멜로(여성): 여러 세계관을 떠도는 여행자, 20대 초반"),
+      Map.entry(1003L, "그론(남성): 아스텔사가 모험가 길드의 길드마스터, 40대 중반"),
+      Map.entry(1004L, "리안(남성): 아스텔사가 모험가 길드의 견습 모험가, 10대 후반 소년"),
+      Map.entry(1005L, "피오(여성): 마을 상점가에서 포션을 파는 요정"),
+      Map.entry(1006L, "벨루가르(남성): 마법생물 국립차원을 관리하는 고대 드래곤 1000살 이상"),
+      Map.entry(1007L, "노엘(남성): 범차원 관리국 소속 마법생물 보호소 소장 30대 초반")
+  );
+
+  // 봇이 아니면 null
+  public static String getProfileLine(Long avatarId) {
+    return PROFILE_BY_AVATAR_ID.get(avatarId);
+  }
 
   public static String getCharacterDescription(Long botAvatarId) {
     String description = CHARACTER_BY_AVATAR_ID.get(botAvatarId);
