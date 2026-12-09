@@ -1,9 +1,11 @@
 package com.overlay.overlay.global.ai;
 
+import com.overlay.overlay.avatar.entity.AffinityLevel;
 import com.overlay.overlay.avatar.entity.Avatar;
 import com.overlay.overlay.avatar.entity.BotNote;
 import com.overlay.overlay.avatar.repository.AvatarRepository;
 import com.overlay.overlay.avatar.repository.BotNoteRepository;
+import com.overlay.overlay.avatar.service.AffinityService;
 import com.overlay.overlay.global.exception.CustomException;
 import com.overlay.overlay.global.exception.ErrorCode;
 import com.overlay.overlay.post.entity.Comment;
@@ -32,10 +34,13 @@ public class BotCommentService {
   private final CommentRepository commentRepository;
   private final BotPersonaProvider botPersonaProvider; // 캐릭터별 프롬프트/생성기 제공자
   private final BotNoteRepository botNoteRepository;
+  private final AffinityService affinityService;
   private final Random random = new Random();
 
-  // 공개 글/댓글에서 사용자 소개글을 떠올릴 확률
-  private static final double NOTE_USE_RATE = 0.4;
+  // 공개 글/댓글에서 사용자 소개글을 떠올릴 확률. 친할수록 높다
+  private static final double NOTE_RATE_STRANGER = 0.2;
+  private static final double NOTE_RATE_ACQUAINTANCE = 0.4;
+  private static final double NOTE_RATE_CLOSE = 0.7;
 
   // 첫 글 인사: 봇 댓글이 하나도 없는 캐릭터의 첫 글 중 가장 오래된 글에 인사
   // true: 인사함, false: 인사할 첫 글 없음
@@ -76,8 +81,11 @@ public class BotCommentService {
 
     Post target = pickFromLatest(candidates);
 
-    String partnerNote = pickPublicNote(target.getAvatar().getId(), botAvatarId);
-    String prompt = botPersonaProvider.buildUserCommentPrompt(botAvatarId, target, partnerNote);
+    Long userAvatarId = target.getAvatar().getId();
+    AffinityLevel level = affinityService.getLevel(userAvatarId, botAvatarId);
+    String partnerNote = pickPublicNote(userAvatarId, botAvatarId, level);
+    String prompt = botPersonaProvider.buildUserCommentPrompt(
+        botAvatarId, target, partnerNote, level);
     String content = botPersonaProvider.generate(botAvatarId, prompt);
 
     saveComment(botAvatarId, target, null, content);
@@ -123,9 +131,11 @@ public class BotCommentService {
     Comment targetComment = candidates.get(0);
     Post targetPost = targetComment.getPost();
 
-    String partnerNote = pickPublicNote(targetComment.getAvatar().getId(), botAvatarId);
+    Long userAvatarId = targetComment.getAvatar().getId();
+    AffinityLevel level = affinityService.getLevel(userAvatarId, botAvatarId);
+    String partnerNote = pickPublicNote(userAvatarId, botAvatarId, level);
     String prompt = botPersonaProvider.buildReplyPrompt(
-        botAvatarId, targetPost, targetComment, partnerNote);
+        botAvatarId, targetPost, targetComment, partnerNote, level);
     String content = botPersonaProvider.generate(botAvatarId, prompt);
 
     saveComment(botAvatarId, targetPost, targetComment, content);
@@ -146,8 +156,7 @@ public class BotCommentService {
     Post targetPost = targetComment.getPost();
 
     String prompt = botPersonaProvider.buildReplyPrompt(
-        botAvatarId, targetPost, targetComment, null);
-
+        botAvatarId, targetPost, targetComment, null, AffinityLevel.STRANGER);
     String content = botPersonaProvider.generate(botAvatarId, prompt);
 
     saveComment(botAvatarId, targetPost, targetComment, content);
@@ -155,12 +164,20 @@ public class BotCommentService {
     log.info("[BotComment] 봇 댓글 답글 생성 완료: botAvatarId={}, commentId={}", botAvatarId, targetComment.getId());
   }
 
-  // 일부 확률로만 소개글을 쓴다. 걸러지면 DB 조회도 하지 않는다
-  private String pickPublicNote(Long userAvatarId, Long botAvatarId) {
-    if (random.nextDouble() >= NOTE_USE_RATE) {
+  // 호감도에 따른 확률로만 소개글을 쓴다. 걸러지면 DB 조회도 하지 않는다
+  private String pickPublicNote(Long userAvatarId, Long botAvatarId, AffinityLevel level) {
+    if (random.nextDouble() >= noteUseRate(level)) {
       return null;
     }
     return findPublicNote(userAvatarId, botAvatarId);
+  }
+
+  static double noteUseRate(AffinityLevel level) {
+    return switch (level) {
+      case CLOSE -> NOTE_RATE_CLOSE;
+      case ACQUAINTANCE -> NOTE_RATE_ACQUAINTANCE;
+      case STRANGER -> NOTE_RATE_STRANGER;
+    };
   }
 
   // 공개 글/댓글에는 사용자가 공개를 허용한 소개글만 쓴다
