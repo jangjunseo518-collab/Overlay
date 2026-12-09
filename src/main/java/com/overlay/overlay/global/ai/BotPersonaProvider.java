@@ -1,5 +1,6 @@
 package com.overlay.overlay.global.ai;
 
+import com.overlay.overlay.avatar.entity.AffinityLevel;
 import com.overlay.overlay.post.entity.Comment;
 import com.overlay.overlay.post.entity.Post;
 import java.util.Map;
@@ -17,7 +18,8 @@ public class BotPersonaProvider {
                   설명이나 캐릭터 소개 없이, 댓글 본문만 출력하세요.
             """;
 
-  public String buildUserCommentPrompt(Long botAvatarId, Post targetPost, String partnerNote) {
+  public String buildUserCommentPrompt(Long botAvatarId, Post targetPost, String partnerNote,
+      AffinityLevel level) {
     String character = BotPersonaTexts.getCharacterDescription(botAvatarId);
 
     String situation = String.format("""
@@ -31,8 +33,8 @@ public class BotPersonaProvider {
         targetPost.getContent()
     );
 
-    return character + "\n" + partnerNoteSection(partnerNote) + situation + "\n"
-        + COMMENT_STYLE_GUIDE;
+    return character + "\n" + partnerNoteSection(partnerNote) + AffinityPrompts.guide(level)
+        + situation + "\n" + COMMENT_STYLE_GUIDE;
   }
 
   public String buildFirstPostGreetingPrompt(Long botAvatarId, Post targetPost) {
@@ -69,7 +71,7 @@ public class BotPersonaProvider {
   }
 
   public String buildReplyPrompt(Long botAvatarId, Post targetPost, Comment targetComment,
-      String partnerNote) {
+      String partnerNote, AffinityLevel level) {
     String character = BotPersonaTexts.getCharacterDescription(botAvatarId);
 
     String situation = String.format("""
@@ -86,8 +88,8 @@ public class BotPersonaProvider {
         targetComment.getContent()
     );
 
-    return character + "\n" + partnerNoteSection(partnerNote) + situation + "\n"
-        + COMMENT_STYLE_GUIDE;
+    return character + "\n" + partnerNoteSection(partnerNote) + AffinityPrompts.guide(level)
+        + situation + "\n" + COMMENT_STYLE_GUIDE;
   }
 
   // 공개 글/댓글에 쓰는 상대 소개 섹션: 없으면 통째로 생략한다

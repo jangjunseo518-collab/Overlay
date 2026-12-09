@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.overlay.overlay.avatar.entity.AffinityLevel;
 import com.overlay.overlay.avatar.entity.BotNote;
 import com.overlay.overlay.avatar.repository.AvatarRepository;
 import com.overlay.overlay.avatar.repository.BotNoteRepository;
+import com.overlay.overlay.avatar.service.AffinityService;
 import com.overlay.overlay.post.repository.CommentRepository;
 import com.overlay.overlay.post.repository.PostRepository;
 import java.util.Map;
@@ -19,9 +21,13 @@ class BotCommentServiceNoteTest {
   private static final Long BOT = 1000L;
 
   private final BotNoteRepository noteRepository = mock(BotNoteRepository.class);
+
   private final BotCommentService service = new BotCommentService(
-      mock(AvatarRepository.class), mock(PostRepository.class), mock(CommentRepository.class),
-      new BotPersonaProvider(Map.of()), noteRepository);
+      mock(AvatarRepository.class),
+      mock(PostRepository.class),
+      mock(CommentRepository.class),
+      new BotPersonaProvider(Map.of()),
+      noteRepository, mock(AffinityService.class));
 
   private BotNote note(String text, boolean publicAllowed) {
     BotNote note = mock(BotNote.class);
@@ -55,4 +61,15 @@ class BotCommentServiceNoteTest {
 
     assertThat(service.findPublicNote(USER_AVATAR, BOT)).isNull();
   }
+
+  @Test
+  void 호감도가_높을수록_소개글을_떠올릴_확률이_높다() {
+    double stranger = BotCommentService.noteUseRate(AffinityLevel.STRANGER);
+    double acquaintance = BotCommentService.noteUseRate(AffinityLevel.ACQUAINTANCE);
+    double close = BotCommentService.noteUseRate(AffinityLevel.CLOSE);
+
+    assertThat(stranger).isLessThan(acquaintance);
+    assertThat(acquaintance).isLessThan(close);
+  }
+
 }
