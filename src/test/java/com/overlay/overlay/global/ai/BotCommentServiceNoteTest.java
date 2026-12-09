@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.overlay.overlay.avatar.entity.AffinityLevel;
+import static org.assertj.core.api.Assertions.within;
 import com.overlay.overlay.avatar.entity.BotNote;
 import com.overlay.overlay.avatar.repository.AvatarRepository;
 import com.overlay.overlay.avatar.repository.BotNoteRepository;
@@ -63,13 +63,16 @@ class BotCommentServiceNoteTest {
   }
 
   @Test
-  void 호감도가_높을수록_소개글을_떠올릴_확률이_높다() {
-    double stranger = BotCommentService.noteUseRate(AffinityLevel.STRANGER);
-    double acquaintance = BotCommentService.noteUseRate(AffinityLevel.ACQUAINTANCE);
-    double close = BotCommentService.noteUseRate(AffinityLevel.CLOSE);
+  void 호감도가_높을수록_소개글을_떠올릴_확률이_조금씩_높아진다() {
+    assertThat(BotCommentService.noteUseRate(0)).isCloseTo(0.20, within(1e-9));
+    assertThat(BotCommentService.noteUseRate(30)).isCloseTo(0.35, within(1e-9));
+    assertThat(BotCommentService.noteUseRate(60)).isCloseTo(0.50, within(1e-9));
+    assertThat(BotCommentService.noteUseRate(100)).isCloseTo(0.70, within(1e-9));
 
-    assertThat(stranger).isLessThan(acquaintance);
-    assertThat(acquaintance).isLessThan(close);
+    // 10점 안에서는 같고, 10점을 넘을 때마다 오르며, 100점 위로는 오르지 않는다
+    assertThat(BotCommentService.noteUseRate(9)).isEqualTo(BotCommentService.noteUseRate(0));
+    assertThat(BotCommentService.noteUseRate(10)).isGreaterThan(BotCommentService.noteUseRate(9));
+    assertThat(BotCommentService.noteUseRate(500)).isEqualTo(BotCommentService.noteUseRate(100));
   }
 
 }

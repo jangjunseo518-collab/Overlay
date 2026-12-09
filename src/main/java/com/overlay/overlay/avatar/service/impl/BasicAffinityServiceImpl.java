@@ -1,13 +1,18 @@
 package com.overlay.overlay.avatar.service.impl;
 
+import com.overlay.overlay.avatar.dto.response.AffinityStatusResponse;
 import com.overlay.overlay.avatar.entity.AffinityAction;
 import com.overlay.overlay.avatar.entity.AffinityLevel;
+import com.overlay.overlay.avatar.entity.Avatar;
 import com.overlay.overlay.avatar.entity.BotAffinity;
 import com.overlay.overlay.avatar.entity.BotAffinityLog;
+import com.overlay.overlay.avatar.repository.AvatarRepository;
 import com.overlay.overlay.avatar.repository.BotAffinityLogRepository;
 import com.overlay.overlay.avatar.repository.BotAffinityRepository;
 import com.overlay.overlay.avatar.service.AffinityService;
 import com.overlay.overlay.global.ai.BotPersonaProvider;
+import com.overlay.overlay.global.exception.CustomException;
+import com.overlay.overlay.global.exception.ErrorCode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -23,10 +28,13 @@ public class BasicAffinityServiceImpl implements AffinityService {
 
   // 하루의 기준은 한국 시간 자정
   private static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
+  // 캐릭터당 한 번만 받는 행동은 대상 번호를 항상 이 값으로 둬서 로그 유일 제약으로 막는다
+  private static final long ONCE_KEY = 0L;
 
   private final BotAffinityRepository affinityRepository;
   private final BotAffinityLogRepository logRepository;
   private final BotPersonaProvider botPersonaProvider;
+  private final AvatarRepository avatarRepository;
 
   @Override
   @Transactional
@@ -54,6 +62,19 @@ public class BasicAffinityServiceImpl implements AffinityService {
   }
 
   @Override
+  @Transactional
+  public void recordNote(Long avatarId, Long botAvatarId) {
+    record(avatarId, botAvatarId, AffinityAction.NOTE, ONCE_KEY);
+  }
+
+  @Override
+  @Transactional
+  public void recordFollow(Long avatarId, Long botAvatarId) {
+    record(avatarId, botAvatarId, AffinityAction.FOLLOW, ONCE_KEY);
+  }
+
+
+  @Override
   @Transactional(readOnly = true)
   public int getScore(Long avatarId, Long botAvatarId) {
     return affinityRepository.findByAvatarIdAndBotAvatarId(avatarId, botAvatarId)
@@ -65,6 +86,22 @@ public class BasicAffinityServiceImpl implements AffinityService {
   @Transactional(readOnly = true)
   public AffinityLevel getLevel(Long avatarId, Long botAvatarId) {
     return AffinityLevel.of(getScore(avatarId, botAvatarId));
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public AffinityStatusResponse getStatus(Long userId, Long avatarId, Long botAvatarId) {
+    Avatar avatar = avatarRepository.findById(avatarId)
+        .orElseThrow(() -> new CustomException(ErrorCode.AVATAR_NOT_FOUND));
+    if (!avatar.getUser().getId().equals(userId)) {
+      throw new CustomException(ErrorCode.AVATAR_FORBIDDEN);
+    }
+    if (!botPersonaProvider.isBot(botAvatarId)) {
+      throw new CustomException(ErrorCode.AFFINITY_INVALID_TARGET);
+    }
+
+    int score = getScore(avatarId, botAvatarId);
+    return new AffinityStatusResponse(AffinityLevel.of(score), AffinityLevel.progress(score));
   }
 
   private void record(Long avatarId, Long botAvatarId, AffinityAction action, long targetKey) {
@@ -90,12 +127,20 @@ public class BasicAffinityServiceImpl implements AffinityService {
     }
 
     // 하루 상한이 모자라면 남은 만큼만 준다. 한 점도 못 받으면 기록하지 않아서 다른 날 다시 받을 수 있다
-    int granted = Math.min(action.points(), affinity.remainingToday(today));
+    // 소개글/팔로우 보너스는 하루 상한과 상관없이 전부 준다
+    int granted = action.countsTowardDailyCap()
+        ? Math.min(action.points(), affinity.remainingToday(today))
+        : action.points();
     if (granted <= 0) {
       return;
     }
 
-    affinity.add(granted, today, now);
+    if (action.countsTowardDailyCap()) {
+      affinity.add(granted, today, now);
+    } else {
+      affinity.addBonus(granted, now);
+    }
+
     logRepository.save(
         BotAffinityLog.create(avatarId, botAvatarId, action, targetKey, granted, now));
     log.info("[호감도] +{}: avatarId={}, botAvatarId={}, action={}, 총점={}",

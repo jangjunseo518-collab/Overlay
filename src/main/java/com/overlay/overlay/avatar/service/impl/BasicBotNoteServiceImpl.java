@@ -5,6 +5,7 @@ import com.overlay.overlay.avatar.entity.Avatar;
 import com.overlay.overlay.avatar.entity.BotNote;
 import com.overlay.overlay.avatar.repository.AvatarRepository;
 import com.overlay.overlay.avatar.repository.BotNoteRepository;
+import com.overlay.overlay.avatar.service.AffinityService;
 import com.overlay.overlay.avatar.service.BotNoteService;
 import com.overlay.overlay.global.ai.BotPersonaProvider;
 import com.overlay.overlay.global.exception.CustomException;
@@ -21,6 +22,7 @@ public class BasicBotNoteServiceImpl implements BotNoteService {
   private final BotNoteRepository noteRepository;
   private final AvatarRepository avatarRepository;
   private final BotPersonaProvider botPersonaProvider;
+  private final AffinityService affinityService;
 
   @Override
   @Transactional(readOnly = true)
@@ -47,7 +49,11 @@ public class BasicBotNoteServiceImpl implements BotNoteService {
         })
         .orElseGet(() -> noteRepository.save(
             BotNote.create(avatarId, botAvatarId, normalized, publicAllowed)));
+
+    affinityService.recordNote(avatarId, botAvatarId);
+
     return BotNoteResponse.from(saved);
+
   }
 
   @Override

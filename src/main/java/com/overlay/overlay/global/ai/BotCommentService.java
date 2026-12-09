@@ -37,10 +37,11 @@ public class BotCommentService {
   private final AffinityService affinityService;
   private final Random random = new Random();
 
-  // 공개 글/댓글에서 사용자 소개글을 떠올릴 확률. 친할수록 높다
-  private static final double NOTE_RATE_STRANGER = 0.2;
-  private static final double NOTE_RATE_ACQUAINTANCE = 0.4;
-  private static final double NOTE_RATE_CLOSE = 0.7;
+  // 공개 글/댓글에서 사용자 소개글을 떠올릴 확률. 0점일 때 20%에서 시작해
+  // 10점마다 5%p씩 오르고, 100점에서 70%로 멈춘다
+  private static final double NOTE_RATE_MIN = 0.2;
+  private static final double NOTE_RATE_MAX = 0.7;
+  private static final int NOTE_RATE_STEP_SCORE = 10;
 
   // 첫 글 인사: 봇 댓글이 하나도 없는 캐릭터의 첫 글 중 가장 오래된 글에 인사
   // true: 인사함, false: 인사할 첫 글 없음
@@ -82,8 +83,9 @@ public class BotCommentService {
     Post target = pickFromLatest(candidates);
 
     Long userAvatarId = target.getAvatar().getId();
-    AffinityLevel level = affinityService.getLevel(userAvatarId, botAvatarId);
-    String partnerNote = pickPublicNote(userAvatarId, botAvatarId, level);
+    int score = affinityService.getScore(userAvatarId, botAvatarId);
+    AffinityLevel level = AffinityLevel.of(score);
+    String partnerNote = pickPublicNote(userAvatarId, botAvatarId, score);
     String prompt = botPersonaProvider.buildUserCommentPrompt(
         botAvatarId, target, partnerNote, level);
     String content = botPersonaProvider.generate(botAvatarId, prompt);
@@ -132,8 +134,9 @@ public class BotCommentService {
     Post targetPost = targetComment.getPost();
 
     Long userAvatarId = targetComment.getAvatar().getId();
-    AffinityLevel level = affinityService.getLevel(userAvatarId, botAvatarId);
-    String partnerNote = pickPublicNote(userAvatarId, botAvatarId, level);
+    int score = affinityService.getScore(userAvatarId, botAvatarId);
+    AffinityLevel level = AffinityLevel.of(score);
+    String partnerNote = pickPublicNote(userAvatarId, botAvatarId, score);
     String prompt = botPersonaProvider.buildReplyPrompt(
         botAvatarId, targetPost, targetComment, partnerNote, level);
     String content = botPersonaProvider.generate(botAvatarId, prompt);
@@ -164,20 +167,19 @@ public class BotCommentService {
     log.info("[BotComment] 봇 댓글 답글 생성 완료: botAvatarId={}, commentId={}", botAvatarId, targetComment.getId());
   }
 
-  // 호감도에 따른 확률로만 소개글을 쓴다. 걸러지면 DB 조회도 하지 않는다
-  private String pickPublicNote(Long userAvatarId, Long botAvatarId, AffinityLevel level) {
-    if (random.nextDouble() >= noteUseRate(level)) {
+  // 호감도 점수에 따른 확률로만 소개글을 쓴다. 걸러지면 DB 조회도 하지 않는다
+  private String pickPublicNote(Long userAvatarId, Long botAvatarId, int score) {
+    if (random.nextDouble() >= noteUseRate(score)) {
       return null;
     }
     return findPublicNote(userAvatarId, botAvatarId);
   }
 
-  static double noteUseRate(AffinityLevel level) {
-    return switch (level) {
-      case CLOSE -> NOTE_RATE_CLOSE;
-      case ACQUAINTANCE -> NOTE_RATE_ACQUAINTANCE;
-      case STRANGER -> NOTE_RATE_STRANGER;
-    };
+  static double noteUseRate(int score) {
+    int capped = Math.max(0, Math.min(score, AffinityLevel.MAX_SCORE));
+    int steps = capped / NOTE_RATE_STEP_SCORE;
+    int maxSteps = AffinityLevel.MAX_SCORE / NOTE_RATE_STEP_SCORE;
+    return NOTE_RATE_MIN + (NOTE_RATE_MAX - NOTE_RATE_MIN) * steps / maxSteps;
   }
 
   // 공개 글/댓글에는 사용자가 공개를 허용한 소개글만 쓴다
