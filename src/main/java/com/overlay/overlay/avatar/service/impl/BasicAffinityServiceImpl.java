@@ -28,6 +28,8 @@ public class BasicAffinityServiceImpl implements AffinityService {
 
   // 하루의 기준은 한국 시간 자정
   private static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
+  // 캐릭터당 한 번만 받는 행동은 대상 번호를 항상 이 값으로 둬서 로그 유일 제약으로 막는다
+  private static final long ONCE_KEY = 0L;
 
   private final BotAffinityRepository affinityRepository;
   private final BotAffinityLogRepository logRepository;
@@ -58,6 +60,19 @@ public class BasicAffinityServiceImpl implements AffinityService {
   public void recordReply(Long avatarId, Long botAvatarId, Long postId) {
     record(avatarId, botAvatarId, AffinityAction.REPLY, postId);
   }
+
+  @Override
+  @Transactional
+  public void recordNote(Long avatarId, Long botAvatarId) {
+    record(avatarId, botAvatarId, AffinityAction.NOTE, ONCE_KEY);
+  }
+
+  @Override
+  @Transactional
+  public void recordFollow(Long avatarId, Long botAvatarId) {
+    record(avatarId, botAvatarId, AffinityAction.FOLLOW, ONCE_KEY);
+  }
+
 
   @Override
   @Transactional(readOnly = true)
@@ -112,12 +127,20 @@ public class BasicAffinityServiceImpl implements AffinityService {
     }
 
     // 하루 상한이 모자라면 남은 만큼만 준다. 한 점도 못 받으면 기록하지 않아서 다른 날 다시 받을 수 있다
-    int granted = Math.min(action.points(), affinity.remainingToday(today));
+    // 소개글/팔로우 보너스는 하루 상한과 상관없이 전부 준다
+    int granted = action.countsTowardDailyCap()
+        ? Math.min(action.points(), affinity.remainingToday(today))
+        : action.points();
     if (granted <= 0) {
       return;
     }
 
-    affinity.add(granted, today, now);
+    if (action.countsTowardDailyCap()) {
+      affinity.add(granted, today, now);
+    } else {
+      affinity.addBonus(granted, now);
+    }
+
     logRepository.save(
         BotAffinityLog.create(avatarId, botAvatarId, action, targetKey, granted, now));
     log.info("[호감도] +{}: avatarId={}, botAvatarId={}, action={}, 총점={}",

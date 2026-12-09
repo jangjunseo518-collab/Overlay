@@ -175,4 +175,41 @@ class BasicAffinityServiceImplTest extends IntegrationTestSupport {
   void 점수가_없으면_낯선_사이다() {
     assertThat(affinityService.getLevel(human.getId(), BOT)).isEqualTo(AffinityLevel.STRANGER);
   }
+
+  @Test
+  void 소개글과_팔로우는_각각_한_번만_점수가_오른다() {
+    affinityService.recordNote(human.getId(), BOT);
+    affinityService.recordNote(human.getId(), BOT);
+    assertThat(score()).isEqualTo(AffinityAction.NOTE.points());
+
+    affinityService.recordFollow(human.getId(), BOT);
+    affinityService.recordFollow(human.getId(), BOT);
+    assertThat(score())
+        .isEqualTo(AffinityAction.NOTE.points() + AffinityAction.FOLLOW.points());
+  }
+
+  @Test
+  void 소개글과_팔로우는_하루_상한에_포함되지_않는다() {
+    commentUntilCap();
+    assertThat(score()).isEqualTo(BotAffinity.DAILY_CAP);
+
+    affinityService.recordNote(human.getId(), BOT);
+    affinityService.recordFollow(human.getId(), BOT);
+
+    assertThat(score()).isEqualTo(
+        BotAffinity.DAILY_CAP + AffinityAction.NOTE.points() + AffinityAction.FOLLOW.points());
+  }
+
+  @Test
+  void 보너스를_받아도_오늘_받을_수_있는_상한은_줄지_않는다() {
+    affinityService.recordNote(human.getId(), BOT);
+    affinityService.recordFollow(human.getId(), BOT);
+
+    BotAffinity affinity = affinityRepository
+        .findByAvatarIdAndBotAvatarId(human.getId(), BOT).orElseThrow();
+    assertThat(affinity.remainingToday(LocalDate.now(ZoneId.of("Asia/Seoul"))))
+        .isEqualTo(BotAffinity.DAILY_CAP);
+  }
+
+
 }

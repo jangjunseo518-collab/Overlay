@@ -23,4 +23,11 @@ public interface AffinityService {
 
   // 내 캐릭터(avatarId)와 봇의 호감도 상태 (본인 캐릭터만 조회 가능)
   AffinityStatusResponse getStatus(Long userId, Long avatarId, Long botAvatarId);
+
+  // 봇에게 소개글을 처음 남김 (캐릭터당 한 번, 하루 한도와 별개)
+  void recordNote(Long avatarId, Long botAvatarId);
+
+  // 봇을 팔로우함 (캐릭터당 한 번, 하루 한도와 별개)
+  void recordFollow(Long avatarId, Long botAvatarId);
+
 }
