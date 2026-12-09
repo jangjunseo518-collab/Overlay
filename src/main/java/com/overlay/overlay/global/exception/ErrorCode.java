@@ -73,6 +73,8 @@ public enum ErrorCode {
   //봇 소개
   BOT_NOTE_INVALID_TARGET(HttpStatus.BAD_REQUEST, "봇 캐릭터에게만 소개를 남길 수 있습니다."),
 
+  //봇 호감도
+  AFFINITY_INVALID_TARGET(HttpStatus.BAD_REQUEST, "봇 캐릭터와의 호감도만 확인할 수 있습니다."),
 
   //토큰
   INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "유효하지 않거나 만료된 토큰입니다. 다시 로그인해주세요.");

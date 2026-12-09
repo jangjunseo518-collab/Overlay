@@ -18,4 +18,15 @@ public enum AffinityLevel {
     }
     return STRANGER;
   }
+
+  // 다음 단계까지 진행률(0.0~1.0). 친한 사이는 항상 1.0
+  public static double progress(int score) {
+    if (score >= CLOSE_SCORE) {
+      return 1.0;
+    }
+    if (score >= ACQUAINTANCE_SCORE) {
+      return (double) (score - ACQUAINTANCE_SCORE) / (CLOSE_SCORE - ACQUAINTANCE_SCORE);
+    }
+    return (double) Math.max(score, 0) / ACQUAINTANCE_SCORE;
+  }
 }
