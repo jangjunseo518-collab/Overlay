@@ -1,6 +1,7 @@
 package com.overlay.overlay.post.service.impl;
 
 import com.overlay.overlay.avatar.entity.Avatar;
+import com.overlay.overlay.avatar.service.AffinityService;
 import com.overlay.overlay.global.exception.CustomException;
 import com.overlay.overlay.global.exception.ErrorCode;
 import com.overlay.overlay.post.dto.response.LikeResponse;
@@ -28,6 +29,7 @@ public class BasicLikeServiceImpl implements LikeService {
   private final LikeRepository likeRepository;
   private final PostRepository postRepository;
   private final UserRepository userRepository;
+  private final AffinityService affinityService;
 
   @Override
   @Transactional
@@ -58,6 +60,9 @@ public class BasicLikeServiceImpl implements LikeService {
           .build();
       likeRepository.save(like);
       liked = true;
+
+      affinityService.recordLike(avatar.getId(), post.getAvatar().getId(), post.getId());
+
     }
 
     long likeCount = likeRepository.countByPost(post);
