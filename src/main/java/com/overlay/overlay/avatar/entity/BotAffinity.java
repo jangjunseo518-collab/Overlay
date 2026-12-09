@@ -43,6 +43,9 @@ public class BotAffinity {
   @Column(name = "updated_at", nullable = false)
   private LocalDateTime updatedAt;
 
+  @Column(name = "last_mentioned_at")
+  private LocalDateTime lastMentionedAt;
+
   // 오늘 더 받을 수 있는 점수 (날짜가 바뀌었으면 하루치 전부)
   public int remainingToday(LocalDate today) {
     int used = gainedDate.equals(today) ? todayGained : 0;
@@ -58,4 +61,10 @@ public class BotAffinity {
     todayGained += points;
     updatedAt = now;
   }
+
+  // 봇이 자기 글에서 이 사람을 언급했다고 기록한다 (한동안 다시 언급하지 않기 위해)
+  public void markMentioned(LocalDateTime now) {
+    this.lastMentionedAt = now;
+  }
+
 }
