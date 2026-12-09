@@ -16,6 +16,8 @@ public class BotPersonaProvider {
   private static final String COMMENT_STYLE_GUIDE = """
             지침: 위 캐릭터로서, 아래 글에 대한 짧은 댓글을 1~2문장으로 작성하세요.
                   설명이나 캐릭터 소개 없이, 댓글 본문만 출력하세요.
+                  '누나', '형', '오빠', '언니' 같은 호칭은 [상대 캐릭터]나 위 관계
+                  설정에 나와 있을 때만 쓰고, 그 밖에는 이름이나 '~님'으로 부르세요.
             """;
 
   public String buildUserCommentPrompt(Long botAvatarId, Post targetPost, String partnerNote,
@@ -67,7 +69,8 @@ public class BotPersonaProvider {
         targetPost.getContent()
     );
 
-    return character + "\n" + situation + "\n" + COMMENT_STYLE_GUIDE;
+    return character + "\n" + targetProfileSection(targetPost.getAvatar().getId())
+        + situation + "\n" + COMMENT_STYLE_GUIDE;
   }
 
   public String buildReplyPrompt(Long botAvatarId, Post targetPost, Comment targetComment,
@@ -89,6 +92,7 @@ public class BotPersonaProvider {
     );
 
     return character + "\n" + partnerNoteSection(partnerNote) + AffinityPrompts.guide(level)
+        + targetProfileSection(targetComment.getAvatar().getId())
         + situation + "\n" + COMMENT_STYLE_GUIDE;
   }
 
@@ -117,6 +121,15 @@ public class BotPersonaProvider {
   // 봇 캐릭터인지 확인
   public boolean isBot(Long avatarId) {
     return avatarId != null && botGeneratorMap.containsKey(avatarId);
+  }
+
+  // 상대가 봇일 때만 한 줄 소개를 넣는다. 아니면 통째로 생략한다
+  static String targetProfileSection(Long targetAvatarId) {
+    String profile = BotPersonaTexts.getProfileLine(targetAvatarId);
+    if (profile == null) {
+      return "";
+    }
+    return "[상대 캐릭터]\n" + profile + "\n\n";
   }
 
 }
