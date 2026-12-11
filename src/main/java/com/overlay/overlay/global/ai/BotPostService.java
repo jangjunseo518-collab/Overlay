@@ -93,7 +93,8 @@ public class BotPostService {
     // 호감도가 높은 사람을 가끔 글에서 언급한다
     Optional<Target> mention = botMentionService.pickTarget(botAvatarId);
     if (mention.isPresent()) {
-      prompt += AffinityPrompts.mentionSection(mention.get().name(), mention.get().note());
+      prompt += AffinityPrompts.mentionSection(
+          mention.get().name(), mention.get().note(), mention.get().profileContext());
     }
 
     Avatar avatar = avatarRepository.findById(botAvatarId)

@@ -14,6 +14,7 @@ import com.overlay.overlay.post.repository.CommentRepository;
 import com.overlay.overlay.post.repository.PostRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +44,8 @@ public class BotCommentService {
   private static final double NOTE_RATE_MAX = 0.7;
   private static final int NOTE_RATE_STEP_SCORE = 10;
 
+  private static final int PROFILE_MAX_LENGTH = 150;
+
   // 첫 글 인사: 봇 댓글이 하나도 없는 캐릭터의 첫 글 중 가장 오래된 글에 인사
   // true: 인사함, false: 인사할 첫 글 없음
   @Transactional
@@ -56,7 +59,11 @@ public class BotCommentService {
 
     Post target = firstPosts.get(0);
 
-    String prompt = botPersonaProvider.buildFirstPostGreetingPrompt(botAvatarId, target);
+    String profileContext = profileContextAll(target.getAvatar());
+    String prompt = botPersonaProvider.buildFirstPostGreetingPrompt(
+        botAvatarId, target, profileContext);
+
+    log.info("[BotComment] (임시) 첫글 인사 프롬프트:\n{}", prompt);
     String content = botPersonaProvider.generate(botAvatarId, prompt);
 
     saveComment(botAvatarId, target, null, content);
@@ -86,8 +93,10 @@ public class BotCommentService {
     int score = affinityService.getScore(userAvatarId, botAvatarId);
     AffinityLevel level = AffinityLevel.of(score);
     String partnerNote = pickPublicNote(userAvatarId, botAvatarId, score);
+    String profileContext = profileContextAll(target.getAvatar());
     String prompt = botPersonaProvider.buildUserCommentPrompt(
-        botAvatarId, target, partnerNote, level);
+        botAvatarId, target, partnerNote, profileContext, level);
+    log.info("[BotComment] (임시) 프롬프트:\n{}", prompt);
     String content = botPersonaProvider.generate(botAvatarId, prompt);
 
     saveComment(botAvatarId, target, null, content);
@@ -123,7 +132,8 @@ public class BotCommentService {
 
   @Transactional
   public void createReplyToUser(Long botAvatarId) {
-    List<Comment> candidates = commentRepository.findLatestUnansweredUserComments(botAvatarId, ADMIN_USER_ID);
+    List<Comment> candidates = commentRepository.findLatestUnansweredUserComments(
+        botAvatarId, ADMIN_USER_ID);
 
     if (candidates.isEmpty()) {
       log.info("[BotComment] 유저 댓글에 대한 답글 대상 없음: botAvatarId={}", botAvatarId);
@@ -137,13 +147,15 @@ public class BotCommentService {
     int score = affinityService.getScore(userAvatarId, botAvatarId);
     AffinityLevel level = AffinityLevel.of(score);
     String partnerNote = pickPublicNote(userAvatarId, botAvatarId, score);
+    String profileContext = profileContextAll(targetComment.getAvatar());
     String prompt = botPersonaProvider.buildReplyPrompt(
-        botAvatarId, targetPost, targetComment, partnerNote, level);
+        botAvatarId, targetPost, targetComment, partnerNote, profileContext, level);
     String content = botPersonaProvider.generate(botAvatarId, prompt);
 
     saveComment(botAvatarId, targetPost, targetComment, content);
 
-    log.info("[BotComment] 유저 댓글 답글 생성 완료: botAvatarId={}, commentId={}", botAvatarId, targetComment.getId());
+    log.info("[BotComment] 유저 댓글 답글 생성 완료: botAvatarId={}, commentId={}",
+        botAvatarId, targetComment.getId());
   }
 
   @Transactional
@@ -159,7 +171,8 @@ public class BotCommentService {
     Post targetPost = targetComment.getPost();
 
     String prompt = botPersonaProvider.buildReplyPrompt(
-        botAvatarId, targetPost, targetComment, null, AffinityLevel.STRANGER);
+        botAvatarId, targetPost, targetComment,
+        null, null, AffinityLevel.STRANGER);
     String content = botPersonaProvider.generate(botAvatarId, prompt);
 
     saveComment(botAvatarId, targetPost, targetComment, content);
@@ -188,6 +201,37 @@ public class BotCommentService {
         .filter(BotNote::isPublicAllowed)
         .map(BotNote::getNote)
         .orElse(null);
+  }
+
+  // 상대 캐릭터 설명만 선택 정보로 준다 (글쓴이의 세계관은 프롬프트에 늘 들어간다)
+  static String profileContextAll(Avatar partner) {
+    if (partner == null) {
+      return null;
+    }
+    String bio = clip(partner.getBio());
+    return bio.isEmpty() ? null : "캐릭터 설명: " + bio;
+  }
+
+  // 피드 언급(BotMentionService)에서 쓴다: 소개 또는 세계관 설명 중 한 가지만 준다
+  static String profileContext(Avatar partner, boolean preferBio) {
+    String bio = clip(partner.getBio());
+    String worldName = partner.getWorld() == null ? "" : clip(partner.getWorld().getName());
+    String worldDesc = partner.getWorld() == null ? "" : clip(partner.getWorld().getDescription());
+
+    boolean hasBio = !bio.isEmpty();
+    boolean hasWorld = !worldDesc.isEmpty();
+    if (!hasBio && !hasWorld) {
+      return null;
+    }
+    if (hasBio && (!hasWorld || preferBio)) {
+      return "캐릭터 소개: " + bio;
+    }
+    return "세계관 설명(" + worldName + "): " + worldDesc;
+  }
+
+  private static String clip(String text) {
+    String clean = text == null ? "" : text.strip().replaceAll("\\s+", " ");
+    return clean.length() > PROFILE_MAX_LENGTH ? clean.substring(0, PROFILE_MAX_LENGTH) : clean;
   }
 
   private boolean decideSameWorld(Long botAvatarId) {

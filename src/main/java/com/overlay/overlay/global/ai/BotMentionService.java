@@ -1,6 +1,7 @@
 package com.overlay.overlay.global.ai;
 
 import com.overlay.overlay.avatar.entity.AffinityLevel;
+import com.overlay.overlay.avatar.entity.Avatar;
 import com.overlay.overlay.avatar.repository.AvatarRepository;
 import com.overlay.overlay.avatar.repository.BotAffinityRepository;
 import com.overlay.overlay.avatar.repository.BotAffinityRepository.MentionTarget;
@@ -21,6 +22,7 @@ public class BotMentionService {
   static final double MENTION_RATE = 0.2;   // 글 하나에서 누군가를 언급할 확률
   static final int ACTIVE_DAYS = 14;        // 이 기간 안에 활동한 사람만
   static final int COOLDOWN_DAYS = 3;       // 같은 사람은 이 기간 동안 다시 언급하지 않는다
+  static final double PROFILE_RATE = 0.3;   // 언급할 때 소개글 대신 공개 프로필을 참고하게 하는 확률
 
   private static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
 
@@ -28,7 +30,11 @@ public class BotMentionService {
   private final AvatarRepository avatarRepository;
   private final Random random = new Random();
 
-  public record Target(Long avatarId, String name, String note) {
+  public record Target(
+      Long avatarId,
+      String name,
+      String note,
+      String profileContext) {
   }
 
   // 일부 확률로, 언급할 사람을 한 명 고른다 (없으면 비어 있다)
@@ -50,7 +56,15 @@ public class BotMentionService {
 
     MentionTarget picked = candidates.get(random.nextInt(candidates.size()));
     return avatarRepository.findById(picked.getAvatarId())
-        .map(a -> new Target(a.getId(), a.getName(), picked.getNote()));
+        .map(a -> new Target(a.getId(), a.getName(), picked.getNote(), pickProfile(a)));
+  }
+
+  // 소개글에 더해서가 아니라 소개글 대신 쓴다. 참고 정보는 한 번에 한 종류만 준다
+  private String pickProfile(Avatar avatar) {
+    if (random.nextDouble() >= PROFILE_RATE) {
+      return null;
+    }
+    return BotCommentService.profileContext(avatar, random.nextBoolean());
   }
 
   @Transactional
