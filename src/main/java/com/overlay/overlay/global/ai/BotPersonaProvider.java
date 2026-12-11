@@ -91,19 +91,32 @@ public class BotPersonaProvider {
       String partnerNote, String profileContext, AffinityLevel level) {
     String character = BotPersonaTexts.getCharacterDescription(botAvatarId);
 
-    String situation = String.format("""
-                당신이 쓴 이런 글에:
-                "%s"
+    boolean myPost = botAvatarId.equals(targetPost.getAvatar().getId());
+    Comment parent = targetComment.getParentComment();
+    boolean replyToMine = parent != null && botAvatarId.equals(parent.getAvatar().getId());
+    String commenter = targetComment.getAvatar().getName();
 
-                '%s'가 이런 댓글을 남겼습니다:
-                "%s"
+    StringBuilder situation = new StringBuilder();
+    if (!myPost) {
+      situation.append(worldBackground(targetPost)).append("\n\n");
+      situation.append("'").append(targetPost.getAvatar().getName())
+          .append("'라는 사람이 쓴 이런 글에:\n");
+    } else {
+      situation.append("당신이 쓴 이런 글에:\n");
+    }
+    situation.append("\"").append(targetPost.getContent()).append("\"\n\n");
 
-                이 댓글에 짧게 답하는 답글을 남기세요.
-                """,
-        targetPost.getContent(),
-        targetComment.getAvatar().getName(),
-        targetComment.getContent()
-    );
+    if (replyToMine) {
+      situation.append("당신이 이런 댓글을 남겼고:\n")
+          .append("\"").append(parent.getContent()).append("\"\n\n")
+          .append("'").append(commenter).append("'가 그 댓글에 이렇게 답글을 남겼습니다:\n");
+    } else {
+      situation.append("'").append(commenter).append("'가 이런 댓글을 남겼습니다:\n");
+    }
+    situation.append("\"").append(targetComment.getContent()).append("\"\n\n");
+    situation.append(replyToMine
+        ? "글과 앞서 나눈 말의 흐름을 이어서, 이 답글에 짧게 답하는 답글을 남기세요.\n"
+        : "이 댓글에 짧게 답하는 답글을 남기세요.\n");
 
     return character + "\n" + partnerNoteSection(partnerNote)
         + publicProfileSection(profileContext) + AffinityPrompts.guide(level)
