@@ -28,6 +28,18 @@ public class DmMessage {
   @Column(name = "created_at", nullable = false)
   private LocalDateTime createdAt;
 
+  @Column(name = "quote_author_name", length = 100)
+  private String quoteAuthorName;
+
+  @Column(name = "quote_content", length = 500)
+  private String quoteContent;
+
+  @Column(name = "quote_post_content", length = 1000)
+  private String quotePostContent;
+
+  @Column(name = "quote_kind", length = 10)
+  private String quoteKind;   // "COMMENT" 또는 "POST" (NULL이면 댓글)
+
   public static DmMessage create(Long conversationId, Long senderAvatarId, String content) {
     DmMessage m = new DmMessage();
     m.conversationId = conversationId;
@@ -36,4 +48,30 @@ public class DmMessage {
     m.createdAt = LocalDateTime.now();
     return m;
   }
+
+  public static DmMessage create(Long conversationId, Long senderAvatarId, String content,
+      String quoteAuthorName, String quoteContent, String quotePostContent) {
+    DmMessage m = create(conversationId, senderAvatarId, content);
+    m.quoteAuthorName = quoteAuthorName;
+    m.quoteContent = quoteContent;
+    m.quotePostContent = quotePostContent;
+    return m;
+  }
+
+  public static DmMessage create(Long conversationId, Long senderAvatarId, String content,
+      String quoteAuthorName, String quoteContent, String quotePostContent, String quoteKind) {
+    DmMessage m = create(conversationId, senderAvatarId, content,
+        quoteAuthorName, quoteContent, quotePostContent);
+    m.quoteKind = quoteKind;
+    return m;
+  }
+
+  public boolean isPostQuote() {
+    return "POST".equals(quoteKind);
+  }
+
+  public boolean hasQuote() {
+    return quoteContent != null;
+  }
+
 }

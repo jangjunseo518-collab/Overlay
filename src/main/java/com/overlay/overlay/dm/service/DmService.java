@@ -8,9 +8,21 @@ import java.util.List;
 
 public interface DmService {
 
-  DmMessageResponse sendToAvatar(Long userId, Long targetAvatarId, String content);
+  DmMessageResponse sendToAvatar(
+      Long userId, Long targetAvatarId, String content, Long quoteCommentId, Long quotePostId);
 
-  DmMessageResponse sendToConversation(Long userId, Long conversationId, String content);
+  DmMessageResponse sendToConversation(
+      Long userId, Long conversationId, String content, Long quoteCommentId, Long quotePostId);
+
+  default DmMessageResponse sendToAvatar(
+      Long userId, Long targetAvatarId, String content, Long quoteCommentId) {
+    return sendToAvatar(userId, targetAvatarId, content, quoteCommentId, null);
+  }
+
+  default DmMessageResponse sendToConversation(
+      Long userId, Long conversationId, String content, Long quoteCommentId) {
+    return sendToConversation(userId, conversationId, content, quoteCommentId, null);
+  }
 
   List<DmConversationResponse> getMyConversations(Long userId);
 
