@@ -69,6 +69,7 @@ public enum ErrorCode {
   DM_FORBIDDEN(HttpStatus.FORBIDDEN, "참여 중인 대화방만 이용할 수 있습니다."),
   DM_BOT_PENDING_LIMIT(HttpStatus.TOO_MANY_REQUESTS,
       "봇이 답장하기 전에는 메시지를 연속으로 10개까지만 보낼 수 있습니다."),
+  DM_QUOTE_INVALID(HttpStatus.BAD_REQUEST, "인용할 수 없는 댓글입니다."),
 
   //봇 소개
   BOT_NOTE_INVALID_TARGET(HttpStatus.BAD_REQUEST, "봇 캐릭터에게만 소개를 남길 수 있습니다."),

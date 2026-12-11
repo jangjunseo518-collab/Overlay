@@ -7,6 +7,7 @@ import com.overlay.overlay.dm.bot.DmBotReservationService;
 import com.overlay.overlay.dm.dto.response.DmConversationResponse;
 import com.overlay.overlay.dm.dto.response.DmMessageResponse;
 import com.overlay.overlay.dm.dto.response.DmConversationDetailResponse;
+import com.overlay.overlay.dm.dto.response.DmQuoteResponse;
 import com.overlay.overlay.dm.entity.DmBotState;
 import com.overlay.overlay.dm.entity.DmConversation;
 import com.overlay.overlay.dm.entity.DmMessage;
@@ -16,6 +17,10 @@ import com.overlay.overlay.dm.repository.DmMessageRepository;
 import com.overlay.overlay.dm.service.DmService;
 import com.overlay.overlay.global.exception.CustomException;
 import com.overlay.overlay.global.exception.ErrorCode;
+import com.overlay.overlay.post.entity.Comment;
+import com.overlay.overlay.post.entity.Post;
+import com.overlay.overlay.post.repository.CommentRepository;
+import com.overlay.overlay.post.repository.PostRepository;
 import com.overlay.overlay.user.entity.User;
 import com.overlay.overlay.user.repository.UserRepository;
 import java.time.LocalDateTime;
@@ -47,6 +52,8 @@ public class BasicDmServiceImpl implements DmService {
   private final DmBotReservationService botReservationService;
   private final DmBotStateRepository botStateRepository;
   private final AffinityService affinityService;
+  private final CommentRepository commentRepository;
+  private final PostRepository postRepository;
 
   private static final int PREVIEW_LENGTH = 100;
   private static final int MAX_PAGE_SIZE = 100;
@@ -56,7 +63,10 @@ public class BasicDmServiceImpl implements DmService {
   // 프로필 등에서 상대 캐릭터를 지정해 보내기 (방이 없으면 이때 생성)
   @Override
   @Transactional
-  public DmMessageResponse sendToAvatar(Long userId, Long targetAvatarId, String content) {
+  public DmMessageResponse sendToAvatar(
+      Long userId, Long targetAvatarId, String content,
+      Long quoteCommentId, Long quotePostId) {
+
     Avatar sender = getActiveAvatar(userId);
     String text = validateContent(content);
 
@@ -67,14 +77,17 @@ public class BasicDmServiceImpl implements DmService {
       throw new CustomException(ErrorCode.AVATAR_NOT_FOUND);
     }
 
-    DmConversation conversation = findOrCreateConversation(sender.getId(), targetAvatarId);
-    return saveMessage(sender.getId(), conversation, text);
+    QuoteSnapshot quote = resolveQuote(
+        quoteCommentId, quotePostId, targetAvatarId);    DmConversation conversation = findOrCreateConversation(sender.getId(), targetAvatarId);
+    return saveMessage(sender.getId(), conversation, text, quote);
   }
 
-  // 대화창에서 이미 있는 방으로 보내기
   @Override
   @Transactional
-  public DmMessageResponse sendToConversation(Long userId, Long conversationId, String content) {
+  public DmMessageResponse sendToConversation(
+      Long userId, Long conversationId, String content,
+      Long quoteCommentId, Long quotePostId) {
+
     Avatar sender = getActiveAvatar(userId);
     String text = validateContent(content);
 
@@ -84,7 +97,10 @@ public class BasicDmServiceImpl implements DmService {
     if (!conversation.isParticipant(sender.getId())) {
       throw new CustomException(ErrorCode.DM_FORBIDDEN);
     }
-    return saveMessage(sender.getId(), conversation, text);
+    QuoteSnapshot quote =
+        resolveQuote(quoteCommentId, quotePostId,
+            conversation.partnerOf(sender.getId()));
+    return saveMessage(sender.getId(), conversation, text, quote);
   }
 
   @Override
@@ -315,7 +331,8 @@ public class BasicDmServiceImpl implements DmService {
         });
   }
 
-  private DmMessageResponse saveMessage(Long senderId, DmConversation conversation, String text) {
+  private DmMessageResponse saveMessage(
+      Long senderId, DmConversation conversation, String text, QuoteSnapshot quote) {
     if (conversation.isPartnerLeft(senderId)) {
       throw new CustomException(ErrorCode.DM_PARTNER_LEFT);
     }
@@ -326,8 +343,11 @@ public class BasicDmServiceImpl implements DmService {
       conversation.reopen(senderId);
     }
 
-    DmMessage message = messageRepository.save(
-        DmMessage.create(conversation.getId(), senderId, text));
+    DmMessage entity = quote == null
+        ? DmMessage.create(conversation.getId(), senderId, text)
+        : DmMessage.create(conversation.getId(), senderId, text,
+            quote.authorName(), quote.content(), quote.postContent(), quote.kind());
+    DmMessage message = messageRepository.save(entity);
     conversation.onMessageSent(senderId, message.getId(), message.getCreatedAt());
     botReservationService.reserveReply(conversation, senderId);
     affinityService.recordDm(senderId, conversation.partnerOf(senderId));
@@ -343,6 +363,54 @@ public class BasicDmServiceImpl implements DmService {
         m.getSenderAvatarId(),
         meId.equals(m.getSenderAvatarId()),
         m.getContent(),
-        m.getCreatedAt());
+        m.getCreatedAt(),
+        m.hasQuote()
+            ? new DmQuoteResponse(m.getQuoteAuthorName(), m.getQuoteContent(),
+            m.isPostQuote() ? "POST" : "COMMENT")
+            : null);  }
+
+  private static final int QUOTE_COMMENT_MAX = 500;
+  private static final int QUOTE_POST_MAX = 300;
+
+  private record QuoteSnapshot(String authorName, String content, String postContent, String kind) {}
+
+  // 인용은 DM 상대가 쓴 댓글 또는 피드만 허용하고, 그 시점의 내용을 복사해 둔다
+  private QuoteSnapshot resolveQuote(Long quoteCommentId, Long quotePostId, Long partnerAvatarId) {
+    if (quoteCommentId == null && quotePostId == null) {
+      return null;
+    }
+    if (quoteCommentId != null && quotePostId != null) {
+      throw new CustomException(ErrorCode.DM_QUOTE_INVALID);
+    }
+
+    if (quotePostId != null) {
+      Post post = postRepository.findById(quotePostId)
+          .orElseThrow(() -> new CustomException(ErrorCode.DM_QUOTE_INVALID));
+      if (partnerAvatarId == null || !partnerAvatarId.equals(post.getAvatar().getId())) {
+        throw new CustomException(ErrorCode.DM_QUOTE_INVALID);
+      }
+      return new QuoteSnapshot(
+          clip(post.getAvatar().getName(), 100),
+          clip(post.getContent(), QUOTE_COMMENT_MAX),
+          null,
+          "POST");
+    }
+
+    Comment comment = commentRepository.findById(quoteCommentId)
+        .orElseThrow(() -> new CustomException(ErrorCode.DM_QUOTE_INVALID));
+    if (partnerAvatarId == null || !partnerAvatarId.equals(comment.getAvatar().getId())) {
+      throw new CustomException(ErrorCode.DM_QUOTE_INVALID);
+    }
+    return new QuoteSnapshot(
+        clip(comment.getAvatar().getName(), 100),
+        clip(comment.getContent(), QUOTE_COMMENT_MAX),
+        clip(comment.getPost().getContent(), QUOTE_POST_MAX),
+        "COMMENT");
   }
+
+  private static String clip(String text, int max) {
+    String clean = text == null ? "" : text.strip();
+    return clean.length() > max ? clean.substring(0, max) : clean;
+  }
+
 }

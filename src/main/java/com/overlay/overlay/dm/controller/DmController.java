@@ -78,7 +78,8 @@ public class DmController {
       @Valid @RequestBody DmSendToAvatarRequest request
   ) {
     DmMessageResponse response =
-        dmService.sendToAvatar(userId, request.targetCharacterId(), request.content());
+        dmService.sendToAvatar(userId, request.targetCharacterId(), request.content(),
+            request.quoteCommentId(), request.quotePostId());
     return ResponseEntity.status(HttpStatus.CREATED).body(response);
   }
 
@@ -90,7 +91,8 @@ public class DmController {
       @Valid @RequestBody DmSendRequest request
   ) {
     DmMessageResponse response =
-        dmService.sendToConversation(userId, conversationId, request.content());
+        dmService.sendToConversation(userId, conversationId, request.content(),
+            request.quoteCommentId(), request.quotePostId());
     return ResponseEntity.status(HttpStatus.CREATED).body(response);
   }
 
