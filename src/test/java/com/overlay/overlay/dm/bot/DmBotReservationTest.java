@@ -79,7 +79,7 @@ class DmBotReservationTest extends IntegrationTestSupport {
   }
 
   private Long sendToBot(String content) {
-    return dmService.sendToAvatar(user.getId(), BOT_ID, content).conversationId();
+    return dmService.sendToAvatar(user.getId(), BOT_ID, content, null).conversationId();
   }
 
   private DmBotState stateOf(Long conversationId) {
@@ -114,7 +114,7 @@ class DmBotReservationTest extends IntegrationTestSupport {
 
   @Test
   void 사람에게_보내면_예약이_만들어지지_않는다() {
-    Long conversationId = dmService.sendToAvatar(user.getId(), otherHuman.getId(), "안녕")
+    Long conversationId = dmService.sendToAvatar(user.getId(), otherHuman.getId(), "안녕", null)
         .conversationId();
     em.flush();
     em.clear();
@@ -192,7 +192,7 @@ class DmBotReservationTest extends IntegrationTestSupport {
 
   @Test
   void 사람과의_대화는_자리_비움이_없다() {
-    Long conversationId = dmService.sendToAvatar(user.getId(), otherHuman.getId(), "안녕")
+    Long conversationId = dmService.sendToAvatar(user.getId(), otherHuman.getId(), "안녕", null)
         .conversationId();
 
     var detail = dmService.getMessages(user.getId(), conversationId, null, null, 30);

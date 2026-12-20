@@ -88,7 +88,7 @@ class DmServiceTest extends IntegrationTestSupport {
   }
 
   private DmMessageResponse aSendsToB(String content) {
-    return dmService.sendToAvatar(userA.getId(), avatarB.getId(), content);
+    return dmService.sendToAvatar(userA.getId(), avatarB.getId(), content, null);
   }
 
   private void deleteAvatarA() {
@@ -120,7 +120,7 @@ class DmServiceTest extends IntegrationTestSupport {
   @Test
   void 어느_쪽이_먼저_보내도_같은_방을_쓴다() {
     DmMessageResponse first = aSendsToB("안녕");
-    DmMessageResponse second = dmService.sendToAvatar(userB.getId(), avatarA.getId(), "반가워요");
+    DmMessageResponse second = dmService.sendToAvatar(userB.getId(), avatarA.getId(), "반가워요", null);
 
     assertThat(second.conversationId()).isEqualTo(first.conversationId());
     assertThat(dmService.getMyConversations(userA.getId())).hasSize(1);
@@ -195,7 +195,7 @@ class DmServiceTest extends IntegrationTestSupport {
 
   @Test
   void 자기_자신에게는_보낼_수_없다() {
-    assertThatThrownBy(() -> dmService.sendToAvatar(userA.getId(), avatarA.getId(), "혼잣말"))
+    assertThatThrownBy(() -> dmService.sendToAvatar(userA.getId(), avatarA.getId(), "혼잣말", null))
         .isInstanceOf(CustomException.class)
         .extracting(e -> ((CustomException) e).getErrorCode())
         .isEqualTo(ErrorCode.DM_CANNOT_SEND_SELF);
@@ -224,7 +224,7 @@ class DmServiceTest extends IntegrationTestSupport {
 
   @Test
   void 나가면_내_목록에서만_사라지고_상대_목록에는_남는다() {
-    Long convId = dmService.sendToAvatar(userA.getId(), avatarB.getId(), "안녕").conversationId();
+    Long convId = dmService.sendToAvatar(userA.getId(), avatarB.getId(), "안녕", null).conversationId();
 
     dmService.leaveConversation(userA.getId(), convId);
 
@@ -236,10 +236,10 @@ class DmServiceTest extends IntegrationTestSupport {
 
   @Test
   void 상대가_나간_방에는_메시지를_보낼_수_없다() {
-    Long convId = dmService.sendToAvatar(userA.getId(), avatarB.getId(), "안녕").conversationId();
+    Long convId = dmService.sendToAvatar(userA.getId(), avatarB.getId(), "안녕", null).conversationId();
     dmService.leaveConversation(userA.getId(), convId);
 
-    assertThatThrownBy(() -> dmService.sendToConversation(userB.getId(), convId, "답장"))
+    assertThatThrownBy(() -> dmService.sendToConversation(userB.getId(), convId, "답장", null))
         .isInstanceOf(CustomException.class)
         .extracting(e -> ((CustomException) e).getErrorCode())
         .isEqualTo(ErrorCode.DM_PARTNER_LEFT);
@@ -247,11 +247,11 @@ class DmServiceTest extends IntegrationTestSupport {
 
   @Test
   void 나간_사람이_다시_보내면_방이_되살아나고_이전_메시지는_안_보인다() {
-    Long convId = dmService.sendToAvatar(userA.getId(), avatarB.getId(), "1번").conversationId();
-    dmService.sendToConversation(userB.getId(), convId, "2번");
+    Long convId = dmService.sendToAvatar(userA.getId(), avatarB.getId(), "1번", null).conversationId();
+    dmService.sendToConversation(userB.getId(), convId, "2번", null);
 
     dmService.leaveConversation(userA.getId(), convId);
-    dmService.sendToAvatar(userA.getId(), avatarB.getId(), "3번");
+    dmService.sendToAvatar(userA.getId(), avatarB.getId(), "3번", null);
 
     var aView = dmService.getMessages(userA.getId(), convId, null, null, 30);
     assertThat(aView.messages()).extracting(DmMessageResponse::content).containsExactly("3번");
@@ -264,7 +264,7 @@ class DmServiceTest extends IntegrationTestSupport {
 
   @Test
   void 둘_다_나가면_방이_삭제된다() {
-    Long convId = dmService.sendToAvatar(userA.getId(), avatarB.getId(), "안녕").conversationId();
+    Long convId = dmService.sendToAvatar(userA.getId(), avatarB.getId(), "안녕", null).conversationId();
 
     dmService.leaveConversation(userA.getId(), convId);
     dmService.leaveConversation(userB.getId(), convId);
