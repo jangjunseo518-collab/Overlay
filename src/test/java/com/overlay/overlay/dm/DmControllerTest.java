@@ -111,7 +111,7 @@ class DmControllerTest extends IntegrationTestSupport {
 
   @Test
   void 참여하지_않은_사용자가_방을_열면_403을_돌려준다() throws Exception {
-    Long convId = dmService.sendToAvatar(userA.getId(), avatarB.getId(), "비밀").conversationId();
+    Long convId = dmService.sendToAvatar(userA.getId(), avatarB.getId(), "비밀", null).conversationId();
     User userC = saveUser();
     saveAvatar(userC, "씨");
 
