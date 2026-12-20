@@ -64,7 +64,7 @@ dm:
     reply-delay-max-seconds: ${DM_BOT_REPLY_DELAY_MAX:10}
 
 game:
-  enabled: ${GAME_ENABLED:false}
+  enabled: ${GAME_ENABLED:false} #게임 기능 켜는 버든 기본은 꺼진 상태
   clock:
     # 게임 시간의 기준 시각. 공개 직전에 확정할 것 (바꾸면 시계가 한 번 튄다)
     epoch: ${GAME_CLOCK_EPOCH:2027-01-01T05:00:00+09:00}
