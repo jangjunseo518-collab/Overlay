@@ -6,6 +6,7 @@ import com.overlay.overlay.game.core.content.entity.GameNpcLine;
 import com.overlay.overlay.game.core.content.entity.NpcLineKind;
 import com.overlay.overlay.game.core.content.repository.GameNpcLineRepository;
 import com.overlay.overlay.game.core.time.GameTime;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -44,5 +45,18 @@ public class NpcLineService {
       }
     }
     return result;
+  }
+
+  private static final String DEFAULT_BUSY_LINE = "지금은 바빠서 이야기하기 어렵네요. 나중에 다시 와 주세요.";
+
+  /** 바쁘다고 둘러대는 말. 같은 시각이면 같은 말이고, 대사가 없으면 기본 문구 */
+  public String busyLine(GameNpc npc, Long avatarId, Instant now) {
+    List<String> lines = lineRepository.findByNpcIdInOrderByIdAsc(List.of(npc.getId())).stream()
+        .filter(l -> l.getKind() == NpcLineKind.BUSY)
+        .map(GameNpcLine::getText)
+        .toList();
+    String line = NpcLinePicker.pick(lines, "npc-busy", npc.getCode(), avatarId,
+        now.toEpochMilli());
+    return line != null ? line : DEFAULT_BUSY_LINE;
   }
 }
