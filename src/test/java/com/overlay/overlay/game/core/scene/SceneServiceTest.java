@@ -69,6 +69,7 @@ class SceneServiceTest extends IntegrationTestSupport {
           mobility: STATIONARY
           description: 늘 있는 사람
           farewell: 또 오게.
+          greetings: [어서 와., 오랜만이군.]
       """;
 
   private static final String NO_START = """
@@ -162,6 +163,7 @@ class SceneServiceTest extends IntegrationTestSupport {
     assertThat(scene.player().ap()).isEqualTo(policy.dailyGrant());
     assertThat(scene.npcs()).extracting(SceneResponse.NpcInfo::code)
         .containsExactly("TS_NPC_B");
+    assertThat(scene.npcs().get(0).greeting()).isIn("어서 와.", "오랜만이군.");
   }
 
   @Test

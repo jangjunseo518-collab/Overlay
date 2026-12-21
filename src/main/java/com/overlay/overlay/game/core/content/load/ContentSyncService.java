@@ -41,6 +41,9 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.overlay.overlay.game.core.content.entity.GameNpcLine;
+import com.overlay.overlay.game.core.content.entity.NpcLineKind;
+import com.overlay.overlay.game.core.content.repository.GameNpcLineRepository;
 
 // 검증을 통과한 ContentSet 을 DB 에 반영한다. 한 트랜잭션이라 중간에 실패하면 전부 되돌아간다.
 // - code 가 같은 항목은 내용을 갱신하고, 없으면 새로 만든다
@@ -60,6 +63,7 @@ public class ContentSyncService {
   private final GamePlaceLinkRepository linkRepository;
   private final GameNpcRepository npcRepository;
   private final GameNpcSpotRepository spotRepository;
+  private final GameNpcLineRepository lineRepository;
   private final GameEntryRepository entryRepository;
 
   @Transactional
@@ -79,6 +83,7 @@ public class ContentSyncService {
     syncLinks(zoneId, set, places);
     Map<String, GameNpc> npcs = syncNpcs(zoneId, set, places);
     syncSpots(zoneId, set, npcs, places);
+    syncLines(zoneId, set, npcs);
     syncEntries(zoneId, set, categories);
   }
 
@@ -208,6 +213,24 @@ public class ContentSyncService {
       }
     }
     return result;
+  }
+
+  // 대사는 code 가 없어서, 이 세계관 NPC 들의 대사를 지우고 yaml 대로 다시 만든다
+  private void syncLines(Long zoneId, ContentSet set, Map<String, GameNpc> npcs) {
+    List<Long> zoneNpcIds = npcRepository.findByZoneId(zoneId).stream()
+        .map(GameNpc::getId).toList();
+    if (!zoneNpcIds.isEmpty()) {
+      lineRepository.deleteAllInBatch(lineRepository.findByNpcIdInOrderByIdAsc(zoneNpcIds));
+    }
+    for (NpcDef n : set.npcs()) {
+      Long npcId = npcs.get(n.code()).getId();
+      for (String text : n.greetings()) {
+        lineRepository.save(GameNpcLine.create(npcId, NpcLineKind.GREETING, text));
+      }
+      for (String text : n.busyLines()) {
+        lineRepository.save(GameNpcLine.create(npcId, NpcLineKind.BUSY, text));
+      }
+    }
   }
 
   private void syncLinks(Long zoneId, ContentSet set, Map<String, GamePlace> places) {

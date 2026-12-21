@@ -290,7 +290,7 @@ public final class ContentParser {
     int before = errors.size();
     checkKeys(m, path,
         Set.of("code", "name", "avatar_id", "home", "mobility", "description", "farewell",
-            "image_key", "spots"));
+            "image_key", "spots", "greetings", "busy_lines"));
     String code = str(m, "code", path, true);
     String name = str(m, "name", path, true);
     Long avatarId = longv(m, "avatar_id", path);
@@ -318,9 +318,11 @@ public final class ContentParser {
         spots.add(new SpotDef(place, weight));
       }
     });
+    List<String> greetings = strings(m, "greetings", path);
+    List<String> busyLines = strings(m, "busy_lines", path);
     if (errors.size() == before) {
       npcs.add(new NpcDef(code, name, avatarId, home, mobility, description, farewell,
-          imageKey, List.copyOf(spots)));
+          imageKey, List.copyOf(spots), List.copyOf(greetings), List.copyOf(busyLines)));
     }
   }
 
@@ -423,6 +425,27 @@ public final class ContentParser {
       return null;
     }
     return trimmed;
+  }
+
+  // 문장 목록. 없으면 빈 목록
+  private List<String> strings(Map<String, Object> m, String key, String path) {
+    Object v = m.get(key);
+    if (v == null) {
+      return List.of();
+    }
+    if (!(v instanceof List<?> items)) {
+      errors.add(path + "." + key + ": 문장 목록(- 로 시작하는 줄들)이어야 함");
+      return List.of();
+    }
+    List<String> out = new ArrayList<>();
+    for (int i = 0; i < items.size(); i++) {
+      if (!(items.get(i) instanceof String s) || s.strip().isEmpty()) {
+        errors.add(path + "." + key + "[" + i + "]: 비어 있지 않은 문자열이어야 함 (따옴표로 감싸기)");
+        continue;
+      }
+      out.add(s.strip());
+    }
+    return out;
   }
 
   private Integer intv(Map<String, Object> m, String key, String path, Integer defaultValue) {
