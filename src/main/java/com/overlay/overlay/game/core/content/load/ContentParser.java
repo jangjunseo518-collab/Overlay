@@ -9,21 +9,21 @@ import com.overlay.overlay.game.core.content.load.ContentSet.EntryDef;
 import com.overlay.overlay.game.core.content.load.ContentSet.LinkDef;
 import com.overlay.overlay.game.core.content.load.ContentSet.NpcDef;
 import com.overlay.overlay.game.core.content.load.ContentSet.PlaceDef;
+import com.overlay.overlay.game.core.content.load.ContentSet.RuleDef;
 import com.overlay.overlay.game.core.content.load.ContentSet.SpotDef;
 import com.overlay.overlay.game.core.content.load.ContentSet.StageDef;
+import com.overlay.overlay.game.core.content.load.ContentSet.WeatherProfileDef;
 import com.overlay.overlay.game.core.content.load.ContentSet.ZoneDef;
+import com.overlay.overlay.game.core.weather.Season;
+import com.overlay.overlay.game.core.weather.WeatherType;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
-import com.overlay.overlay.game.core.content.load.ContentSet.RuleDef;
-import com.overlay.overlay.game.core.content.load.ContentSet.WeatherProfileDef;
-import com.overlay.overlay.game.core.weather.Season;
-import com.overlay.overlay.game.core.weather.WeatherType;
-import java.util.EnumMap;
 
 // yaml 에서 읽은 Map 을 ContentSet 으로 바꾼다. 여기서는 모양(키, 자료형, 기본값)만 검사하고,
 // 코드 중복이나 참조 같은 내용 검사는 ContentValidator 가 한다.
@@ -83,9 +83,19 @@ public final class ContentParser {
 
   private void parseZone(Map<String, Object> m, String path) {
     int before = errors.size();
-    checkKeys(m, path, Set.of("code", "name"));
+    checkKeys(m, path, Set.of("code", "name", "world_id", "start_place"));
     String code = str(m, "code", path, true);
     String name = str(m, "name", path, true);
+    Long worldId = null;
+    Object rawWorldId = m.get("world_id");
+    if (rawWorldId != null) {
+      if (rawWorldId instanceof Integer i) {
+        worldId = i.longValue();
+      } else {
+        errors.add(path + ".world_id: 정수여야 함");
+      }
+    }
+    String startPlace = str(m, "start_place", path, false);
     if (errors.size() != before) {
       return;
     }
@@ -93,7 +103,7 @@ public final class ContentParser {
       errors.add(path + ": zone 이 여러 파일에 정의되어 있음 (한 세계관에 한 번만)");
       return;
     }
-    zone = new ZoneDef(code, name);
+    zone = new ZoneDef(code, name, worldId, startPlace);
   }
 
   private void parseCategory(Map<String, Object> m, String path) {
@@ -269,7 +279,7 @@ public final class ContentParser {
     checkKeys(m, path, Set.of("from", "to", "ap", "two_way"));
     String from = str(m, "from", path, true);
     String to = str(m, "to", path, true);
-    Integer ap = intv(m, "ap", path, 1);
+    Integer ap = intv(m, "ap", path, 0);
     Boolean twoWay = boolv(m, "two_way", path, true);
     if (errors.size() == before) {
       links.add(new LinkDef(from, to, ap, twoWay));

@@ -66,7 +66,7 @@ public class ContentSyncService {
   public void sync(ContentSet set) {
     GameZone zone = zoneRepository.findByCode(set.zone().code())
         .orElseGet(() -> GameZone.create(set.zone().code(), set.zone().name()));
-    zone.apply(set.zone().name());
+    zone.apply(set.zone().name(), set.zone().worldId());
     zone = zoneRepository.save(zone);
     Long zoneId = zone.getId();
 
@@ -74,6 +74,8 @@ public class ContentSyncService {
     Map<String, GameWeatherProfile> profiles = syncWeatherProfiles(zoneId, set);
     Map<String, GameArea> areas = syncAreas(zoneId, set);
     Map<String, GamePlace> places = syncPlaces(zoneId, set, categories, areas, profiles);
+    zone.assignStartPlace(set.zone().startPlace() == null
+        ? null : places.get(set.zone().startPlace()).getId());
     syncLinks(zoneId, set, places);
     Map<String, GameNpc> npcs = syncNpcs(zoneId, set, places);
     syncSpots(zoneId, set, npcs, places);

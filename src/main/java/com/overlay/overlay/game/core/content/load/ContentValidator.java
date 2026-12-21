@@ -54,11 +54,17 @@ public final class ContentValidator {
       errors.add("zone.code: 영문 대문자와 숫자로 10자 이내여야 함 (현재: " + zoneCode + ")");
     }
     length(set.zone().name(), 100, "zone.name");
+    if (set.zone().worldId() != null && set.zone().worldId() < 1) {
+      errors.add("zone.world_id: 1 이상이어야 함");
+    }
     prefix = zoneCode + "_";
 
     Set<String> categoryCodes = categories();
     Set<String> profileCodes = weatherProfiles();
     Set<String> placeCodes = places(categoryCodes, profileCodes);
+    if (set.zone().startPlace() != null && !placeCodes.contains(set.zone().startPlace())) {
+      errors.add("zone.start_place: 존재하지 않는 장소 " + set.zone().startPlace());
+    }
     links(placeCodes);
     npcs(placeCodes);
     entries(categoryCodes);
