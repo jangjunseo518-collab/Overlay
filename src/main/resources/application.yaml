@@ -72,6 +72,11 @@ game:
   ap:
     daily-grant: ${GAME_AP_DAILY_GRANT:20}
     cap: ${GAME_AP_CAP:100}
+  npc-chat:
+    # 아바타 한 명이 NPC 한 명과 window-minutes 분 동안 limit 번까지 대화할 수 있다
+    limit: ${GAME_NPC_CHAT_LIMIT:3}
+    window-minutes: ${GAME_NPC_CHAT_WINDOW_MINUTES:60}
+    max-message-length: ${GAME_NPC_CHAT_MAX_LENGTH:200}
   level:
     # 레벨 L -> L+1 필요 경험치 = exp-base + exp-linear*(L-1) + exp-quad*(L-1)^2
     max: ${GAME_LEVEL_MAX:100}
