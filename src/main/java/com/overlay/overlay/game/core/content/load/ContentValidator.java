@@ -230,6 +230,8 @@ public final class ContentValidator {
       length(n.name(), 100, what + ".name");
       length(n.description(), 1000, what + ".description");
       length(n.farewell(), 300, what + ".farewell");
+      lines(n.greetings(), what + ".greetings");
+      lines(n.busyLines(), what + ".busy_lines");
       length(n.imageKey(), 100, what + ".image_key");
       if (n.avatarId() != null && n.avatarId() <= 0) {
         errors.add(what + ".avatar_id: 1 이상이어야 함");
@@ -291,6 +293,18 @@ public final class ContentValidator {
   private void unique(Set<String> seen, String code, String what) {
     if (!seen.add(code)) {
       errors.add(what + ": code 가 중복됨");
+    }
+  }
+
+  private static final int MAX_NPC_LINES = 20;
+
+  // 인사말, 둘러대는 말: 개수와 한 줄 길이를 제한한다
+  private void lines(List<String> lines, String what) {
+    if (lines.size() > MAX_NPC_LINES) {
+      errors.add(what + ": " + MAX_NPC_LINES + "개를 넘음 (" + lines.size() + "개)");
+    }
+    for (int i = 0; i < lines.size(); i++) {
+      length(lines.get(i), 300, what + "[" + i + "]");
     }
   }
 

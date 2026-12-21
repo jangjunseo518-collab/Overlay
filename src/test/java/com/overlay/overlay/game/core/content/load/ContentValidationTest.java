@@ -205,4 +205,33 @@ class ContentValidationTest {
         "zone: {code: TS, name: 테스트, world_id: abc}"), "정수");
   }
 
+  @Test
+  void 인사말이_목록이_아니면_오류() {
+    assertHasError(
+        VALID.replace("farewell: 또 오게.", "farewell: 또 오게.\n    greetings: 안녕"),
+        "문장 목록");
+  }
+
+  @Test
+  void 둘러대는_말이_너무_길면_오류() {
+    String longLine = "가".repeat(301);
+    assertHasError(
+        VALID.replace("farewell: 또 오게.",
+            "farewell: 또 오게.\n    busy_lines: [\"" + longLine + "\"]"),
+        "300자를 넘음");
+  }
+
+  @Test
+  void 인사말과_둘러대는_말을_읽는다() {
+    ContentParser parser = new ContentParser();
+    parser.addFile("test.yaml", ContentYamlReader.read(
+        VALID.replace("farewell: 또 오게.",
+            "farewell: 또 오게.\n    greetings: [안녕, 어서 와]\n    busy_lines: [바빠]")));
+    ContentSet.NpcDef npc = parser.build().npcs().stream()
+        .filter(n -> n.code().equals("TS_NPC_B")).findFirst().orElseThrow();
+
+    assertThat(npc.greetings()).containsExactly("안녕", "어서 와");
+    assertThat(npc.busyLines()).containsExactly("바빠");
+  }
+
 }

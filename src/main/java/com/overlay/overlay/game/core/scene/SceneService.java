@@ -13,6 +13,7 @@ import com.overlay.overlay.game.core.content.repository.GamePlaceRepository;
 import com.overlay.overlay.game.core.content.repository.GameZoneRepository;
 import com.overlay.overlay.game.core.level.LevelCurve;
 import com.overlay.overlay.game.core.move.MovementService;
+import com.overlay.overlay.game.core.npc.NpcLineService;
 import com.overlay.overlay.game.core.npc.NpcLocationService;
 import com.overlay.overlay.game.core.state.AvatarWorldStateService;
 import com.overlay.overlay.game.core.state.GameAvatarWorldState;
@@ -24,6 +25,7 @@ import com.overlay.overlay.global.exception.CustomException;
 import com.overlay.overlay.global.exception.ErrorCode;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -46,6 +48,7 @@ public class SceneService {
   private final AvatarWorldStateService stateService;
   private final MovementService movementService;
   private final NpcLocationService npcLocationService;
+  private final NpcLineService npcLineService;
   private final WeatherService weatherService;
   private final ApWalletService walletService;
   private final GameClock gameClock;
@@ -117,6 +120,7 @@ public class SceneService {
 
     Optional<Weather> weather = weatherService.weatherAt(place.getId(), time);
     List<GameNpc> npcs = npcLocationService.npcsAt(zone.getId(), place.getId(), time);
+    Map<Long, String> greetings = npcLineService.greetings(npcs, avatarId, time);
     List<MovementService.ExitView> exits = movementService.exitsFrom(place, state.getLevel());
 
     int level = state.getLevel();
@@ -137,7 +141,7 @@ public class SceneService {
             .orElse(null),
         npcs.stream()
             .map(n -> new SceneResponse.NpcInfo(n.getCode(), n.getName(), n.getDescription(),
-                n.getImageKey()))
+                n.getImageKey(), greetings.get(n.getId())))
             .toList(),
         exits.stream()
             .map(e -> new SceneResponse.ExitInfo(e.place().getCode(), e.place().getName(),

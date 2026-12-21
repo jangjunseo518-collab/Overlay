@@ -27,7 +27,9 @@ public record SceneResponse(
 
   }
 
-  public record NpcInfo(String code, String name, String description, String imageKey) {
+  // greeting: 이 NPC 가 지금 건네는 인사말 (없으면 null)
+  public record NpcInfo(String code, String name, String description, String imageKey,
+                        String greeting) {
 
   }
 

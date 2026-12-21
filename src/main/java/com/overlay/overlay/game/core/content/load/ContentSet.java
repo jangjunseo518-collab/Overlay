@@ -67,9 +67,11 @@ public record ContentSet(
 
   }
 
+  // greetings: 장소에 들어왔을 때 건네는 인사말, busyLines: 바쁘다고 둘러대는 말 (둘 다 비어 있을 수 있다)
   public record NpcDef(String code, String name, Long avatarId, String home,
                        NpcMobility mobility, String description, String farewell,
-                       String imageKey, List<SpotDef> spots) {
+                       String imageKey, List<SpotDef> spots,
+                       List<String> greetings, List<String> busyLines) {
 
   }
 
