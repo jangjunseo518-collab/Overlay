@@ -64,13 +64,20 @@ dm:
     reply-delay-max-seconds: ${DM_BOT_REPLY_DELAY_MAX:10}
 
 game:
-  enabled: ${GAME_ENABLED:false} #게임 기능 켜는 버든 기본은 꺼진 상태
+  enabled: ${GAME_ENABLED:false}
   clock:
-    # 게임 시간의 기준 시각. 공개 직전에 확정할 것 (바꾸면 시계가 한 번 튄다)
     epoch: ${GAME_CLOCK_EPOCH:2027-01-01T05:00:00+09:00}
-    # 게임 하루의 현실 길이(분). 6의 배수, 24시간의 약수가 아닌 값 (300 = 5시간)
     game-day-real-minutes: ${GAME_DAY_REAL_MINUTES:300}
   reset-hour-kst: ${GAME_RESET_HOUR_KST:5}
+  ap:
+    daily-grant: ${GAME_AP_DAILY_GRANT:20}
+    cap: ${GAME_AP_CAP:100}
+  level:
+    # 레벨 L -> L+1 필요 경험치 = exp-base + exp-linear*(L-1) + exp-quad*(L-1)^2
+    max: ${GAME_LEVEL_MAX:100}
+    exp-base: ${GAME_LEVEL_EXP_BASE:30}
+    exp-linear: ${GAME_LEVEL_EXP_LINEAR:10}
+    exp-quad: ${GAME_LEVEL_EXP_QUAD:2}
 
 ai:
   gemini:
