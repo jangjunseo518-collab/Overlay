@@ -18,18 +18,18 @@ public class BotScheduleGenerator {
       1000L, 1001L, 1002L, 1003L, 1004L, 1005L, 1006L, 1007L
   );
 
-  private static final int MIN_POSTS_PER_DAY = 6;
-  private static final int MAX_POSTS_PER_DAY = 10;
+  private static final int MIN_POSTS_PER_DAY = 3;
+  private static final int MAX_POSTS_PER_DAY = 5;
   private static final int POST_MIN_INTERVAL_MINUTES = 30;
 
-  private static final int MIN_USER_COMMENT_PER_DAY = 9;
-  private static final int MAX_USER_COMMENT_PER_DAY = 12;
-  private static final int MIN_BOT_COMMENT_PER_DAY = 10;
-  private static final int MAX_BOT_COMMENT_PER_DAY = 20;
-  private static final int REPLY_TO_USER_PER_DAY = 10;
-  private static final int REPLY_TO_BOT_PER_DAY = 20;
-  private static final int BOT_LIKE_PER_DAY = 40;
-  private static final int USER_LIKE_PER_DAY = 40;
+  private static final int MIN_USER_COMMENT_PER_DAY = 5;
+  private static final int MAX_USER_COMMENT_PER_DAY = 6;
+  private static final int MIN_BOT_COMMENT_PER_DAY = 5;
+  private static final int MAX_BOT_COMMENT_PER_DAY = 10;
+  private static final int REPLY_TO_USER_PER_DAY = 5;
+  private static final int REPLY_TO_BOT_PER_DAY = 10;
+  private static final int BOT_LIKE_PER_DAY = 20;
+  private static final int USER_LIKE_PER_DAY = 20;
   private static final int COMMENT_MIN_INTERVAL_MINUTES = 10;
 
   private final BotScheduleRepository botScheduleRepository;
