@@ -57,8 +57,9 @@ public enum ErrorCode {
   GAME_MOVE_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "갈 수 없는 장소입니다."),
   GAME_LEVEL_TOO_LOW(HttpStatus.FORBIDDEN, "레벨이 부족해서 갈 수 없습니다."),
   GAME_AP_INSUFFICIENT(HttpStatus.CONFLICT, "AP가 부족합니다."),
-
-  //예상치 못한 예외
+  GAME_NPC_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 NPC입니다."),
+  GAME_NPC_NOT_HERE(HttpStatus.CONFLICT, "이 NPC는 지금 이곳에 없습니다."),
+  GAME_CHAT_MESSAGE_INVALID(HttpStatus.BAD_REQUEST, "메시지를 입력해 주세요. 너무 긴 메시지는 보낼 수 없습니다."),
 
   //예상치 못한 예외
   INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생 했습니다."),
