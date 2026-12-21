@@ -3,6 +3,7 @@ package com.overlay.overlay.game.core.weather;
 import com.overlay.overlay.game.core.random.SeededRandom;
 import com.overlay.overlay.game.core.random.WeightedPicker;
 import com.overlay.overlay.game.core.time.GameTime;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -25,7 +26,11 @@ public final class WeatherCalculator {
       throw new IllegalStateException(
           "날씨 프로필 " + profileCode + " 에 " + shown + " 계절의 규칙이 없음");
     }
-    WeatherRules.Outcome picked = WeightedPicker.pick(outcomes, o -> o.weight(),
+    // 나열 순서가 결과에 영향을 주지 않도록 날씨 종류 순서로 정렬한다
+    List<WeatherRules.Outcome> sorted = outcomes.stream()
+        .sorted(Comparator.comparingInt(o -> o.type().ordinal()))
+        .toList();
+    WeatherRules.Outcome picked = WeightedPicker.pick(sorted, o -> o.weight(),
         SeededRandom.of("weather", profileCode, time.slotIndex()));
     return new Weather(shown, picked.type());
   }

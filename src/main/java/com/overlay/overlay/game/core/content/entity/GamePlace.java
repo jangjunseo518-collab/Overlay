@@ -61,6 +61,10 @@ public class GamePlace {
   @Column(name = "codex_order")
   private Integer codexOrder;
 
+  // 비어 있으면 실내(날씨 없음)
+  @Column(name = "weather_profile_id")
+  private Long weatherProfileId;
+
   @Column(nullable = false)
   private boolean active;
 
@@ -76,7 +80,7 @@ public class GamePlace {
 
   public void apply(Long areaId, Integer stageOrder, PlaceKind kind, String name,
       String description, int minLevel, boolean hidden, String imageKey,
-      Long codexCategoryId, Integer codexOrder) {
+      Long codexCategoryId, Integer codexOrder, Long weatherProfileId) {
     this.areaId = areaId;
     this.stageOrder = stageOrder;
     this.kind = kind;
@@ -87,6 +91,7 @@ public class GamePlace {
     this.imageKey = imageKey;
     this.codexCategoryId = codexCategoryId;
     this.codexOrder = codexOrder;
+    this.weatherProfileId = weatherProfileId;
     this.active = true;
     this.updatedAt = LocalDateTime.now();
   }

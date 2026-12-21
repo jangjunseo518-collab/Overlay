@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.overlay.overlay.game.core.time.GameTime;
 import com.overlay.overlay.game.core.time.TimeSlot;
 import com.overlay.overlay.game.core.weather.WeatherRules.Outcome;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +39,16 @@ class WeatherCalculatorTest {
 
   private GameTime time(long day, TimeSlot slot) {
     return new GameTime(day, slot, day * TimeSlot.PER_DAY + slot.ordinal());
+  }
+
+  private WeatherRules reversedOrder(WeatherRules rules) {
+    Map<Season, List<Outcome>> flipped = new EnumMap<>(Season.class);
+    rules.outcomes().forEach((season, list) -> {
+      List<Outcome> copy = new ArrayList<>(list);
+      Collections.reverse(copy);
+      flipped.put(season, copy);
+    });
+    return new WeatherRules(rules.seasonRemap(), flipped);
   }
 
   @Test
@@ -139,4 +151,18 @@ class WeatherCalculatorTest {
     assertThatThrownBy(() -> WeatherCalculator.at("TS_X", empty, time(0, TimeSlot.DAWN)))
         .isInstanceOf(IllegalStateException.class);
   }
+
+
+  @Test
+  void 규칙의_나열_순서가_달라도_결과가_같다() {
+    WeatherRules reversed = reversedOrder(CITY);
+
+    for (long day = 0; day < 300; day++) {
+      for (TimeSlot slot : TimeSlot.values()) {
+        assertThat(WeatherCalculator.at("TS_CITY", reversed, time(day, slot)))
+            .isEqualTo(WeatherCalculator.at("TS_CITY", CITY, time(day, slot)));
+      }
+    }
+  }
+
 }

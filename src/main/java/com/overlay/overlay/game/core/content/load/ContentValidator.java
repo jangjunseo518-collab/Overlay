@@ -16,6 +16,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
+import com.overlay.overlay.game.core.content.load.ContentSet.RuleDef;
+import com.overlay.overlay.game.core.content.load.ContentSet.WeatherProfileDef;
+import com.overlay.overlay.game.core.weather.Season;
+import java.util.EnumSet;
 
 // ContentSet 의 내용을 검사한다. 오류를 하나 찾고 멈추지 않고 전부 모아서 돌려준다.
 // 길이 제한은 V35 테이블의 컬럼 길이와 같아야 한다.
@@ -53,7 +57,8 @@ public final class ContentValidator {
     prefix = zoneCode + "_";
 
     Set<String> categoryCodes = categories();
-    Set<String> placeCodes = places(categoryCodes);
+    Set<String> profileCodes = weatherProfiles();
+    Set<String> placeCodes = places(categoryCodes, profileCodes);
     links(placeCodes);
     npcs(placeCodes);
     entries(categoryCodes);
@@ -70,7 +75,52 @@ public final class ContentValidator {
     return codes;
   }
 
-  private Set<String> places(Set<String> categoryCodes) {
+  private Set<String> weatherProfiles() {
+    Set<String> codes = new HashSet<>();
+    for (WeatherProfileDef p : set.weatherProfiles()) {
+      String what = "weather_profiles[" + p.code() + "]";
+      code(p.code(), what);
+      unique(codes, p.code(), what);
+      length(p.name(), 100, what + ".name");
+
+      for (var e : p.seasonRemap().entrySet()) {
+        if (e.getKey() == e.getValue()) {
+          errors.add(what + ".season_remap: " + e.getKey() + " 를 자기 자신으로 바꿀 수 없음");
+        }
+      }
+
+      Set<Season> covered = EnumSet.noneOf(Season.class);
+      for (RuleDef r : p.rules()) {
+        for (Season s : r.seasons()) {
+          if (!covered.add(s)) {
+            errors.add(what + ".rules: 계절 " + s + " 의 규칙이 중복됨");
+          }
+        }
+        for (var w : r.weights().entrySet()) {
+          if (w.getValue() < 1) {
+            errors.add(what + ".rules.weights." + w.getKey() + ": 1 이상이어야 함");
+          }
+        }
+      }
+      // 계절 바꿔 보기를 적용한 뒤 보이는 계절마다 규칙이 있어야 한다
+      for (Season actual : Season.values()) {
+        Season shown = p.seasonRemap().getOrDefault(actual, actual);
+        if (!covered.contains(shown)) {
+          errors.add(what + ".rules: 계절 " + actual
+              + (shown == actual ? "" : " (" + shown + " 로 보임)") + " 에 해당하는 규칙이 없음");
+        }
+      }
+    }
+    return codes;
+  }
+
+  private void weatherRef(String ref, Set<String> profileCodes, String what) {
+    if (ref != null && !profileCodes.contains(ref)) {
+      errors.add(what + ".weather: 정의되지 않은 날씨 프로필 " + ref);
+    }
+  }
+
+  private Set<String> places(Set<String> categoryCodes, Set<String> profileCodes) {
     Set<String> placeCodes = new HashSet<>();
     Set<String> areaCodes = new HashSet<>();
 
@@ -83,6 +133,7 @@ public final class ContentValidator {
       length(p.imageKey(), 100, what + ".image_key");
       minLevel(p.minLevel(), what);
       codex(p.codex(), categoryCodes, what);
+      weatherRef(p.weather(), profileCodes, what);
     }
 
     for (AreaDef a : set.areas()) {
@@ -90,6 +141,7 @@ public final class ContentValidator {
       code(a.code(), areaWhat);
       unique(areaCodes, a.code(), areaWhat);
       length(a.name(), 100, areaWhat + ".name");
+      weatherRef(a.weather(), profileCodes, areaWhat);
       if (a.stageMoveAp() < 0) {
         errors.add(areaWhat + ".stage_move_ap: 0 이상이어야 함");
       }
@@ -107,6 +159,7 @@ public final class ContentValidator {
         length(s.imageKey(), 100, what + ".image_key");
         minLevel(s.minLevel(), what);
         codex(s.codex(), categoryCodes, what);
+        weatherRef(s.weather(), profileCodes, what);
         if (s.order() < 0) {
           errors.add(what + ".order: 0 이상이어야 함");
         }
