@@ -1,6 +1,7 @@
 package com.overlay.overlay.game.core;
 
 import com.overlay.overlay.game.core.ap.ApPolicy;
+import com.overlay.overlay.game.core.chat.ChatPolicy;
 import com.overlay.overlay.game.core.level.LevelCurve;
 import com.overlay.overlay.game.core.time.DailyResetPolicy;
 import com.overlay.overlay.game.core.time.GameClock;
@@ -32,6 +33,13 @@ public class GameConfig {
       @Value("${game.ap.daily-grant}") int dailyGrant,
       @Value("${game.ap.cap}") int cap) {
     return new ApPolicy(dailyGrant, cap);
+  }
+  @Bean
+  public ChatPolicy chatPolicy(
+      @Value("${game.npc-chat.limit}") int limit,
+      @Value("${game.npc-chat.window-minutes}") int windowMinutes,
+      @Value("${game.npc-chat.max-message-length}") int maxMessageLength) {
+    return new ChatPolicy(limit, windowMinutes, maxMessageLength);
   }
 
   @Bean

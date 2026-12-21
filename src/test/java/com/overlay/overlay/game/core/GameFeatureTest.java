@@ -3,6 +3,7 @@ package com.overlay.overlay.game.core;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.overlay.overlay.game.core.ap.ApPolicy;
+import com.overlay.overlay.game.core.chat.ChatPolicy;
 import com.overlay.overlay.game.core.level.LevelCurve;
 import com.overlay.overlay.game.core.time.DailyResetPolicy;
 import com.overlay.overlay.game.core.time.GameClock;
@@ -37,6 +38,9 @@ class GameFeatureTest {
         "game.reset-hour-kst=5",
         "game.ap.daily-grant=20",
         "game.ap.cap=100",
+        "game.npc-chat.limit=3",
+        "game.npc-chat.window-minutes=60",
+        "game.npc-chat.max-message-length=200",
         "game.level.max=100",
         "game.level.exp-base=100",
         "game.level.exp-linear=50",
@@ -46,6 +50,7 @@ class GameFeatureTest {
       assertThat(context).hasSingleBean(DailyResetPolicy.class);
       assertThat(context).hasSingleBean(ApPolicy.class);
       assertThat(context).hasSingleBean(LevelCurve.class);
+      assertThat(context).hasSingleBean(ChatPolicy.class);
     });
   }
 }
