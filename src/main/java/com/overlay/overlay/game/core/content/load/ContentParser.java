@@ -19,6 +19,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import com.overlay.overlay.game.core.content.load.ContentSet.RuleDef;
+import com.overlay.overlay.game.core.content.load.ContentSet.WeatherProfileDef;
+import com.overlay.overlay.game.core.weather.Season;
+import com.overlay.overlay.game.core.weather.WeatherType;
+import java.util.EnumMap;
 
 // yaml 에서 읽은 Map 을 ContentSet 으로 바꾼다. 여기서는 모양(키, 자료형, 기본값)만 검사하고,
 // 코드 중복이나 참조 같은 내용 검사는 ContentValidator 가 한다.
@@ -26,11 +31,13 @@ import java.util.function.BiConsumer;
 public final class ContentParser {
 
   private static final Set<String> ROOT_KEYS =
-      Set.of("zone", "categories", "areas", "places", "links", "npcs", "entries");
+      Set.of("zone", "categories", "weather_profiles", "areas", "places", "links", "npcs",
+          "entries");
 
   private final List<String> errors = new ArrayList<>();
   private ZoneDef zone;
   private final List<CategoryDef> categories = new ArrayList<>();
+  private final List<WeatherProfileDef> weatherProfiles = new ArrayList<>();
   private final List<AreaDef> areas = new ArrayList<>();
   private final List<PlaceDef> places = new ArrayList<>();
   private final List<LinkDef> links = new ArrayList<>();
@@ -46,8 +53,9 @@ public final class ContentParser {
   }
 
   public ContentSet build() {
-    return new ContentSet(zone, List.copyOf(categories), List.copyOf(areas),
-        List.copyOf(places), List.copyOf(links), List.copyOf(npcs), List.copyOf(entries));
+    return new ContentSet(zone, List.copyOf(categories), List.copyOf(weatherProfiles),
+        List.copyOf(areas), List.copyOf(places), List.copyOf(links), List.copyOf(npcs),
+        List.copyOf(entries));
   }
 
   public void addFile(String source, Map<String, Object> root) {
@@ -64,6 +72,8 @@ public final class ContentParser {
       }
     }
     each(root.get("categories"), source + ": categories", this::parseCategory);
+    each(root.get("weather_profiles"), source + ": weather_profiles",
+        this::parseWeatherProfile);
     each(root.get("areas"), source + ": areas", this::parseArea);
     each(root.get("places"), source + ": places", this::parsePlace);
     each(root.get("links"), source + ": links", this::parseLink);
@@ -99,10 +109,11 @@ public final class ContentParser {
 
   private void parseArea(Map<String, Object> m, String path) {
     int before = errors.size();
-    checkKeys(m, path, Set.of("code", "name", "stage_move_ap", "stages"));
+    checkKeys(m, path, Set.of("code", "name", "stage_move_ap", "weather", "stages"));
     String code = str(m, "code", path, true);
     String name = str(m, "name", path, true);
     Integer moveAp = intv(m, "stage_move_ap", path, 1);
+    String weather = str(m, "weather", path, false);
     List<StageDef> stages = new ArrayList<>();
     Object rawStages = m.get("stages");
     if (rawStages == null) {
@@ -111,7 +122,7 @@ public final class ContentParser {
       each(rawStages, path + ".stages", (sm, sp) -> parseStage(sm, sp, stages));
     }
     if (errors.size() == before) {
-      areas.add(new AreaDef(code, name, moveAp, List.copyOf(stages)));
+      areas.add(new AreaDef(code, name, moveAp, List.copyOf(stages), weather));
     }
   }
 
@@ -119,7 +130,7 @@ public final class ContentParser {
     int before = errors.size();
     checkKeys(m, path,
         Set.of("code", "name", "order", "description", "min_level", "hidden", "image_key",
-            "codex"));
+            "codex", "weather"));
     String code = str(m, "code", path, true);
     String name = str(m, "name", path, true);
     Integer order = intv(m, "order", path, null);
@@ -128,15 +139,19 @@ public final class ContentParser {
     Boolean hidden = boolv(m, "hidden", path, false);
     String imageKey = str(m, "image_key", path, false);
     CodexRef codex = codex(m, path);
+    String weather = str(m, "weather", path, false);
     if (errors.size() == before) {
-      out.add(new StageDef(code, name, order, description, minLevel, hidden, imageKey, codex));
+      out.add(new StageDef(code, name, order, description, minLevel, hidden, imageKey, codex,
+          weather));
     }
   }
 
   private void parsePlace(Map<String, Object> m, String path) {
     int before = errors.size();
     checkKeys(m, path,
-        Set.of("code", "name", "kind", "description", "min_level", "image_key", "codex"));
+        Set.of("code", "name", "kind", "description", "min_level", "image_key", "codex",
+            "weather")
+    );
     String code = str(m, "code", path, true);
     String name = str(m, "name", path, true);
     String kindText = str(m, "kind", path, true);
@@ -144,6 +159,7 @@ public final class ContentParser {
     Integer minLevel = intv(m, "min_level", path, 1);
     String imageKey = str(m, "image_key", path, false);
     CodexRef codex = codex(m, path);
+    String weather = str(m, "weather", path, false);
     PlaceKind kind = null;
     if (kindText != null) {
       try {
@@ -156,8 +172,96 @@ public final class ContentParser {
       }
     }
     if (errors.size() == before) {
-      places.add(new PlaceDef(code, name, kind, description, minLevel, imageKey, codex));
+      places.add(
+          new PlaceDef(code, name, kind, description, minLevel, imageKey, codex, weather));
     }
+  }
+
+  private void parseWeatherProfile(Map<String, Object> m, String path) {
+    int before = errors.size();
+    checkKeys(m, path, Set.of("code", "name", "season_remap", "rules"));
+    String code = str(m, "code", path, true);
+    String name = str(m, "name", path, true);
+
+    Map<Season, Season> remap = new EnumMap<>(Season.class);
+    Object rawRemap = m.get("season_remap");
+    if (rawRemap != null) {
+      Map<String, Object> rm = asMap(rawRemap, path + ".season_remap");
+      if (rm != null) {
+        for (Map.Entry<String, Object> e : rm.entrySet()) {
+          Season from = enumv(Season.class, e.getKey(), path + ".season_remap");
+          Season to = enumv(Season.class, e.getValue(), path + ".season_remap." + e.getKey());
+          if (from != null && to != null) {
+            remap.put(from, to);
+          }
+        }
+      }
+    }
+
+    List<RuleDef> rules = new ArrayList<>();
+    Object rawRules = m.get("rules");
+    if (rawRules == null) {
+      errors.add(path + ".rules: 필수 항목이 없음");
+    } else {
+      each(rawRules, path + ".rules", (rm, rp) -> parseRule(rm, rp, rules));
+    }
+
+    if (errors.size() == before) {
+      weatherProfiles.add(new WeatherProfileDef(code, name, remap, List.copyOf(rules)));
+    }
+  }
+
+  private void parseRule(Map<String, Object> m, String path, List<RuleDef> out) {
+    int before = errors.size();
+    checkKeys(m, path, Set.of("seasons", "weights"));
+
+    List<Season> seasons = new ArrayList<>();
+    Object rawSeasons = m.get("seasons");
+    if (!(rawSeasons instanceof List<?> seasonList) || seasonList.isEmpty()) {
+      errors.add(path + ".seasons: 계절 목록이어야 함 (예: [SPRING, SUMMER])");
+    } else {
+      for (Object item : seasonList) {
+        Season s = enumv(Season.class, item, path + ".seasons");
+        if (s != null) {
+          seasons.add(s);
+        }
+      }
+    }
+
+    Map<WeatherType, Integer> weights = new EnumMap<>(WeatherType.class);
+    Object rawWeights = m.get("weights");
+    Map<String, Object> wm = rawWeights == null ? null : asMap(rawWeights, path + ".weights");
+    if (rawWeights == null) {
+      errors.add(path + ".weights: 필수 항목이 없음");
+    } else if (wm != null) {
+      for (Map.Entry<String, Object> e : wm.entrySet()) {
+        WeatherType type = enumv(WeatherType.class, e.getKey(), path + ".weights");
+        if (!(e.getValue() instanceof Integer weight)) {
+          errors.add(path + ".weights." + e.getKey() + ": 정수여야 함");
+        } else if (type != null) {
+          weights.put(type, weight);
+        }
+      }
+      if (wm.isEmpty()) {
+        errors.add(path + ".weights: 날씨가 하나 이상 있어야 함");
+      }
+    }
+
+    if (errors.size() == before) {
+      out.add(new RuleDef(List.copyOf(seasons), weights));
+    }
+  }
+
+  private <E extends Enum<E>> E enumv(Class<E> type, Object value, String path) {
+    if (value instanceof String text) {
+      try {
+        return Enum.valueOf(type, text.strip());
+      } catch (IllegalArgumentException e) {
+        // 아래에서 오류로 기록
+      }
+    }
+    errors.add(path + ": 알 수 없는 " + type.getSimpleName() + " 값 '" + value + "'");
+    return null;
   }
 
   private void parseLink(Map<String, Object> m, String path) {

@@ -2,6 +2,8 @@ package com.overlay.overlay.game.core.content.load;
 
 import com.overlay.overlay.game.core.content.entity.NpcMobility;
 import com.overlay.overlay.game.core.content.entity.PlaceKind;
+import com.overlay.overlay.game.core.weather.Season;
+import com.overlay.overlay.game.core.weather.WeatherType;
 import java.util.List;
 import java.util.Map;
 
@@ -9,6 +11,7 @@ import java.util.Map;
 public record ContentSet(
     ZoneDef zone,
     List<CategoryDef> categories,
+    List<WeatherProfileDef> weatherProfiles,
     List<AreaDef> areas,
     List<PlaceDef> places,
     List<LinkDef> links,
@@ -28,17 +31,30 @@ public record ContentSet(
 
   }
 
-  public record StageDef(String code, String name, int order, String description, int minLevel,
-                         boolean hidden, String imageKey, CodexRef codex) {
+  // 날씨 규칙 한 줄: 이 계절들에는 이 가중치로 날씨가 나온다
+  public record RuleDef(List<Season> seasons, Map<WeatherType, Integer> weights) {
 
   }
 
-  public record AreaDef(String code, String name, int stageMoveAp, List<StageDef> stages) {
+  // seasonRemap: 이 프로필에서 계절을 다르게 보이게 하는 규칙 (예: 겨울이 없는 숲은 WINTER -> SUMMER)
+  public record WeatherProfileDef(String code, String name, Map<Season, Season> seasonRemap,
+                                  List<RuleDef> rules) {
+
+  }
+
+  // weather: 날씨 프로필 code. 비어 있으면 구역 기본값을 따르고, 그것도 없으면 실내(날씨 없음)
+  public record StageDef(String code, String name, int order, String description, int minLevel,
+                         boolean hidden, String imageKey, CodexRef codex, String weather) {
+
+  }
+
+  public record AreaDef(String code, String name, int stageMoveAp, List<StageDef> stages,
+                        String weather) {
 
   }
 
   public record PlaceDef(String code, String name, PlaceKind kind, String description,
-                         int minLevel, String imageKey, CodexRef codex) {
+                         int minLevel, String imageKey, CodexRef codex, String weather) {
 
   }
 

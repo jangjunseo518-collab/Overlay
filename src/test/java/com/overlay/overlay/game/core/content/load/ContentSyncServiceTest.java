@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.overlay.overlay.IntegrationTestSupport;
 import com.overlay.overlay.game.core.content.entity.GameNpc;
 import com.overlay.overlay.game.core.content.entity.GamePlace;
+import com.overlay.overlay.game.core.content.entity.GameWeatherProfile;
 import com.overlay.overlay.game.core.content.entity.GameZone;
 import com.overlay.overlay.game.core.content.entity.PlaceKind;
 import com.overlay.overlay.game.core.content.repository.GameCodexCategoryRepository;
@@ -14,6 +15,8 @@ import com.overlay.overlay.game.core.content.repository.GameNpcRepository;
 import com.overlay.overlay.game.core.content.repository.GameNpcSpotRepository;
 import com.overlay.overlay.game.core.content.repository.GamePlaceLinkRepository;
 import com.overlay.overlay.game.core.content.repository.GamePlaceRepository;
+import com.overlay.overlay.game.core.content.repository.GameWeatherProfileRepository;
+import com.overlay.overlay.game.core.content.repository.GameWeatherRuleRepository;
 import com.overlay.overlay.game.core.content.repository.GameZoneRepository;
 import java.util.HashMap;
 import java.util.List;
@@ -43,6 +46,10 @@ class ContentSyncServiceTest extends IntegrationTestSupport {
   GameNpcSpotRepository spotRepository;
   @Autowired
   GameEntryRepository entryRepository;
+  @Autowired
+  GameWeatherProfileRepository weatherProfileRepository;
+  @Autowired
+  GameWeatherRuleRepository weatherRuleRepository;
 
   private ContentSet parse(String yaml) {
     ContentParser parser = new ContentParser();
@@ -72,6 +79,14 @@ class ContentSyncServiceTest extends IntegrationTestSupport {
 
   private List<Long> npcIds() {
     return npcRepository.findByZoneId(zoneId()).stream().map(GameNpc::getId).toList();
+  }
+
+  private Map<String, GameWeatherProfile> profilesByCode() {
+    Map<String, GameWeatherProfile> map = new HashMap<>();
+    for (GameWeatherProfile p : weatherProfileRepository.findByZoneId(zoneId())) {
+      map.put(p.getCode(), p);
+    }
+    return map;
   }
 
   @Test
@@ -144,4 +159,51 @@ class ContentSyncServiceTest extends IntegrationTestSupport {
     assertThat(linkRepository.findByFromPlaceIdIn(placeIds())).isEmpty();
     assertThat(spotRepository.findByNpcIdIn(npcIds())).isEmpty();
   }
+
+
+
+  @Test
+  void 날씨_프로필이_장소와_단계에_연결되고_구역은_기본값을_준다() {
+    syncService.sync(parse(VALID));
+
+    Map<String, GamePlace> places = placesByCode();
+    Map<String, GameWeatherProfile> profiles = profilesByCode();
+    assertThat(places.get("TS_TOWN").getWeatherProfileId())
+        .isEqualTo(profiles.get("TS_WEATHER_CITY").getId());
+    assertThat(places.get("TS_LAB_S1").getWeatherProfileId())
+        .isEqualTo(profiles.get("TS_WEATHER_FOREST").getId());
+    assertThat(places.get("TS_LAB_S2").getWeatherProfileId()).isNull();
+    assertThat(places.get("TS_TAVERN").getWeatherProfileId()).isNull();
+    assertThat(profiles.get("TS_WEATHER_FOREST").getSeasonRemap()).isEqualTo("WINTER:SUMMER");
+  }
+
+  @Test
+  void 같은_내용을_다시_반영해도_날씨_규칙이_중복되지_않는다() {
+    syncService.sync(parse(VALID));
+    syncService.sync(parse(VALID));
+
+    List<Long> profileIds = profilesByCode().values().stream()
+        .map(GameWeatherProfile::getId).toList();
+    // 도시 8줄(4계절 x 2) + 숲 6줄(3계절 x 2)
+    assertThat(weatherRuleRepository.findByProfileIdIn(profileIds)).hasSize(14);
+  }
+
+  @Test
+  void 사라진_날씨_프로필은_비활성이_되고_규칙이_정리된다() {
+    syncService.sync(parse(VALID));
+    List<Long> profileIds = profilesByCode().values().stream()
+        .map(GameWeatherProfile::getId).toList();
+
+    String reduced = """
+        zone: {code: TS, name: 테스트}
+        places:
+          - {code: TS_TOWN, name: 마을, kind: TOWN, description: 작은 마을}
+        """;
+    syncService.sync(parse(reduced));
+
+    assertThat(profilesByCode().values()).allMatch(p -> !p.isActive());
+    assertThat(weatherRuleRepository.findByProfileIdIn(profileIds)).isEmpty();
+    assertThat(placesByCode().get("TS_TOWN").getWeatherProfileId()).isNull();
+  }
+
 }

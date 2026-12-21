@@ -53,7 +53,8 @@ class ContentValidationTest {
 
   @Test
   void 정수_자리에_문자가_오면_오류() {
-    assertHasError(VALID.replace("order: 1}\nareas", "order: abc}\nareas"), "정수");
+    assertHasError(VALID.replace("order: 1}\nweather_profiles", "order: abc}\nweather_profiles"),
+        "정수");
   }
 
   @Test
@@ -143,4 +144,45 @@ class ContentValidationTest {
     assertThatThrownBy(() -> ContentYamlReader.read("zone: 1\nzone: 2\n"))
         .isInstanceOf(RuntimeException.class);
   }
+
+  @Test
+  void 존재하지_않는_날씨_프로필을_가리키면_오류() {
+    assertHasError(VALID.replace("weather: TS_WEATHER_CITY", "weather: TS_WEATHER_NOPE"),
+        "날씨 프로필");
+  }
+
+  @Test
+  void 보이는_계절에_규칙이_없으면_오류() {
+    assertHasError(VALID.replace("seasons: [WINTER]", "seasons: [SPRING]"), "WINTER");
+  }
+
+  @Test
+  void 같은_계절의_규칙이_두_번이면_오류() {
+    assertHasError(VALID.replace("seasons: [WINTER]", "seasons: [SUMMER]"), "중복");
+  }
+
+  @Test
+  void 날씨_가중치가_1보다_작으면_오류() {
+    assertHasError(VALID.replace("CLEAR: 60", "CLEAR: 0"), "1 이상");
+  }
+
+  @Test
+  void 모르는_날씨_종류나_계절은_오류() {
+    assertHasError(VALID.replace("RAIN: 40", "HAIL: 40"), "HAIL");
+    assertHasError(VALID.replace("[SPRING, SUMMER, AUTUMN], weights: {CLEAR: 60",
+        "[SPRING, SUMMER, FALL], weights: {CLEAR: 60"), "FALL");
+  }
+
+  @Test
+  void 계절을_자기_자신으로_바꿔_보이게_하면_오류() {
+    assertHasError(VALID.replace("season_remap: {WINTER: SUMMER}",
+        "season_remap: {WINTER: WINTER}"), "자기 자신");
+  }
+
+  @Test
+  void 날씨_프로필_code가_중복되면_오류() {
+    assertHasError(VALID.replace("code: TS_WEATHER_FOREST", "code: TS_WEATHER_CITY"),
+        "code 가 중복");
+  }
+
 }
