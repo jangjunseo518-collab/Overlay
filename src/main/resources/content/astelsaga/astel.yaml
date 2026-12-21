@@ -12,7 +12,7 @@ places:
     name: 아스텔 광장
     kind: TOWN
     weather: AS_WEATHER_CITY
-    description: "아스텔의 중심에 있는 넓은 광장이다. 길드 깃발이 걸린 건물들이 둘러서 있고, 모험가들이 파티를 모으거나 소식을 나누느라 늘 북적인다."
+    description: "아스텔의 중심에 있는 넓은 광장이다. 길드 깃발이 걸린 건물들이 둘러서 있고 모험가들이 파티를 모으거나 소식을 나누느라 늘 북적인다."
 
   - code: AS_GUILD_HALL
     name: 길드 홀
@@ -27,12 +27,12 @@ places:
   - code: AS_SMITHY
     name: 대장간
     kind: BUILDING
-    description: "풀무질 소리와 쇠 두드리는 소리가 쉴 새 없이 울린다. 벽에는 막 벼린 검과 방패가 줄지어 걸려 있고, 공기는 숯 냄새로 매캐하다."
+    description: "풀무질 소리와 쇠 두드리는 소리가 쉴 새 없이 울린다. 벽에는 막 벼린 검과 방패가 줄지어 걸려 있고 공기는 숯 냄새로 매캐하다."
 
   - code: AS_POTION_SHOP
     name: 피오의 포션 가게
     kind: BUILDING
-    description: "색색의 병이 선반마다 빼곡히 놓여 있다. 약초를 달이는 향이 코끝을 간지럽히고, 작은 저울이 계산대 위에서 달그락거린다."
+    description: "색색의 병이 선반마다 빼곡히 놓여 있다. 약초를 달이는 향이 코끝을 간지럽히고 작은 저울이 계산대 위에서 달그락거린다."
 
   - code: AS_TRAINING_GROUND
     name: 훈련장
@@ -40,10 +40,56 @@ places:
     weather: AS_WEATHER_CITY
     description: "다져진 흙바닥 위에 나무 허수아비와 연습용 무기가 놓여 있다. 초보 모험가들이 땀을 흘리며 검과 마법을 연습하는 곳이다."
 
+  - code: AS_FOREST_ENTRANCE
+    name: 숲 초입
+    kind: WILD
+    weather: AS_WEATHER_CITY
+    description: "도시 성문을 나서면 바로 이어지는 숲의 가장자리다. 키 큰 나무들 사이로 좁은 오솔길이 뻗어 있고, 길가에는 약초를 캐러 온 사람들의 발자국이 어지럽게 남아 있다."
+
 links:
   - {from: AS_ASTEL_PLAZA, to: AS_GUILD_HALL}
   - {from: AS_ASTEL_PLAZA, to: AS_TAVERN}
   - {from: AS_ASTEL_PLAZA, to: AS_SMITHY}
   - {from: AS_ASTEL_PLAZA, to: AS_POTION_SHOP}
   - {from: AS_ASTEL_PLAZA, to: AS_TRAINING_GROUND}
+  - {from: AS_ASTEL_PLAZA, to: AS_FOREST_ENTRANCE}
   - {from: AS_GUILD_HALL, to: AS_TAVERN}
+
+npcs:
+  - code: AS_GRON
+    name: 그론
+    avatar_id: 1003
+    home: AS_GUILD_HALL
+    mobility: STATIONARY
+    image_key: npc/gron
+    description: "아스텔 모험가 길드의 길드마스터다. 한때 이름을 날린 버서커였다고 하는데, 지금은 접수대 뒤에서 팔짱을 낀 채 길드 홀을 지켜보고 있다. 험상궂은 얼굴과 달리 후배들 일은 하나도 놓치지 않는다."
+    farewell: "길드장은 바쁘다네. 남은 이야기는 다음에 이어서 하지."
+
+  - code: AS_FIO
+    name: 피오
+    avatar_id: 1005
+    home: AS_POTION_SHOP
+    mobility: ROAMING
+    image_key: npc/fio
+    description: "손가락만 한 크기의 요정으로, 등에 투명한 날개가 달려 있다. 포션 가게의 주인이며 약초를 달이고 새 포션을 연구하는 데 자부심이 크다. 손님이 다치지는 않았는지 늘 먼저 살핀다."
+    farewell: "그럼 조심해서 다녀오세요. 다치면 꼭 들러 주시고요 아셨죠?"
+    spots:
+      - {place: AS_POTION_SHOP, weight: 8}
+      - {place: AS_FOREST_ENTRANCE, weight: 2}
+
+  - code: AS_RIAN
+    name: 리안
+    avatar_id: 1004
+    home: AS_TRAINING_GROUND
+    mobility: ROAMING
+    image_key: npc/rian
+    description: "전설 속 용사를 꿈꾸는 견습 모험가다. 칼자루를 단단히 쥔 채 어디든 씩씩하게 돌아다닌다. 아직 서툴러서 작은 실수도 잦지만 금세 툭툭 털고 일어나 웃는다."
+    farewell: "이런! 벌써 시간이.. 저는 훈련하러 가야겠어요. 다음에 또 봐요!"
+    spots:
+      - {place: AS_TRAINING_GROUND, weight: 4}
+      - {place: AS_ASTEL_PLAZA, weight: 2}
+      - {place: AS_GUILD_HALL, weight: 2}
+      - {place: AS_POTION_SHOP, weight: 2}
+      - {place: AS_TAVERN, weight: 1}
+      - {place: AS_SMITHY, weight: 1}
+      - {place: AS_FOREST_ENTRANCE, weight: 1}

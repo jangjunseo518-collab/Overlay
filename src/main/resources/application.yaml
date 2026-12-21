@@ -64,7 +64,7 @@ dm:
     reply-delay-max-seconds: ${DM_BOT_REPLY_DELAY_MAX:10}
 
 game:
-  enabled: ${GAME_ENABLED:false}
+  enabled: ${GAME_ENABLED:true}
   clock:
     epoch: ${GAME_CLOCK_EPOCH:2027-01-01T05:00:00+09:00}
     game-day-real-minutes: ${GAME_DAY_REAL_MINUTES:300}
