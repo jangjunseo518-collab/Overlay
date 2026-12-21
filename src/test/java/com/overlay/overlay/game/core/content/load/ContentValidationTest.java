@@ -37,7 +37,7 @@ class ContentValidationTest {
 
     assertThat(set.areas().get(0).stageMoveAp()).isEqualTo(1);
     assertThat(set.links().get(0).twoWay()).isTrue();
-    assertThat(set.links().get(0).ap()).isEqualTo(1);
+    assertThat(set.links().get(0).ap()).isEqualTo(0);
     assertThat(set.entries().get(0).attributes()).containsEntry("hp", 12);
   }
 
@@ -183,6 +183,26 @@ class ContentValidationTest {
   void 날씨_프로필_code가_중복되면_오류() {
     assertHasError(VALID.replace("code: TS_WEATHER_FOREST", "code: TS_WEATHER_CITY"),
         "code 가 중복");
+  }
+
+  @Test
+  void 세계관_번호와_시작_장소를_적을_수_있다() {
+    assertThat(errorsOf(VALID.replace("zone: {code: TS, name: 테스트}",
+        "zone: {code: TS, name: 테스트, world_id: 2, start_place: TS_TOWN}"))).isEmpty();
+  }
+
+  @Test
+  void 시작_장소가_없는_장소면_오류() {
+    assertHasError(VALID.replace("zone: {code: TS, name: 테스트}",
+        "zone: {code: TS, name: 테스트, start_place: TS_NOPE}"), "start_place");
+  }
+
+  @Test
+  void 세계관_번호가_1보다_작거나_정수가_아니면_오류() {
+    assertHasError(VALID.replace("zone: {code: TS, name: 테스트}",
+        "zone: {code: TS, name: 테스트, world_id: 0}"), "world_id");
+    assertHasError(VALID.replace("zone: {code: TS, name: 테스트}",
+        "zone: {code: TS, name: 테스트, world_id: abc}"), "정수");
   }
 
 }

@@ -1,4 +1,4 @@
-zone: {code: AS, name: 아스텔사가}
+zone: {code: AS, name: 아스텔사가, world_id: 2, start_place: AS_ASTEL_PLAZA}
 
 weather_profiles:
   - code: AS_WEATHER_CITY

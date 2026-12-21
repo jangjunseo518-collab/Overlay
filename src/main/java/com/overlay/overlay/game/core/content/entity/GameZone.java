@@ -28,9 +28,13 @@ public class GameZone {
   @Column(nullable = false, length = 100)
   private String name;
 
-  // 기존 worlds 와의 연결. 아직 비어 있을 수 있다
+  // 기존 SNS 세계관(worlds)과의 연결. yaml 의 world_id 가 원본이다
   @Column(name = "world_id")
   private Long worldId;
+
+  // 처음 들어온 아바타가 서는 장소. yaml 의 start_place 가 원본이다
+  @Column(name = "start_place_id")
+  private Long startPlaceId;
 
   @Column(nullable = false)
   private boolean active;
@@ -41,13 +45,19 @@ public class GameZone {
   public static GameZone create(String code, String name) {
     GameZone z = new GameZone();
     z.code = code;
-    z.apply(name);
+    z.apply(name, null);
     return z;
   }
 
-  public void apply(String name) {
+  public void apply(String name, Long worldId) {
     this.name = name;
+    this.worldId = worldId;
     this.active = true;
+    this.updatedAt = LocalDateTime.now();
+  }
+
+  public void assignStartPlace(Long placeId) {
+    this.startPlaceId = placeId;
     this.updatedAt = LocalDateTime.now();
   }
 }

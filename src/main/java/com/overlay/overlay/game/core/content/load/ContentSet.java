@@ -18,7 +18,8 @@ public record ContentSet(
     List<NpcDef> npcs,
     List<EntryDef> entries) {
 
-  public record ZoneDef(String code, String name) {
+  // worldId: 연결할 SNS 세계관 번호, startPlace: 처음 들어온 아바타가 서는 장소 code (둘 다 비어 있을 수 있다)
+  public record ZoneDef(String code, String name, Long worldId, String startPlace) {
 
   }
 
